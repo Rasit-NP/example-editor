@@ -74,4 +74,63 @@ describe('createToolbar', () => {
     button('예문').dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
   })
+
+  describe('오류 참조의 개수', () => {
+    const count = () => toolbar.querySelector<HTMLButtonElement>('.broken-references')!
+
+    it('없으면 0개로 보이고 누를 수 없다', () => {
+      open('[(1)]|', '(1) 하나')
+      expect(toolbar.lastElementChild).toBe(count())
+      expect(count().textContent).toBe('오류 참조 0개')
+      expect(count().disabled).toBe(true)
+    })
+
+    it('지우기, 실행 취소, 붙여넣기 직후에 맞게 바뀐다', () => {
+      open('[(1)]| [(1가)]', '(1) 하나', '가. 둘', '문단')
+      test.click('(1)')
+      test.press('Delete')
+      expect(count().textContent).toBe('오류 참조 0개')
+      test.answer('지우기')
+      expect(count().textContent).toBe('오류 참조 2개')
+      expect(count().disabled).toBe(false)
+      test.undo()
+      expect(count().textContent).toBe('오류 참조 0개')
+
+      test.click('(1)')
+      const clipboard = test.cut()
+      expect(count().textContent).toBe('오류 참조 2개')
+      test.putCursor('문단')
+      test.paste(clipboard)
+      expect(count().textContent).toBe('오류 참조 0개')
+    })
+
+    it('누를 때마다 커서 다음의 오류 참조를 선택하고, 마지막 다음에는 처음으로 돌아간다', () => {
+      open('[(9)] 문단', '(1) 예|문 [(1)] [(8)]', '가. [(9)]')
+      const next = () => {
+        count().click()
+        return test.lines()
+      }
+      expect(count().textContent).toBe('오류 참조 3개')
+      expect(next()[1]).toBe('(1) 예문 [(1)] |[(??)]|')
+      expect(document.activeElement).toBe(test.dom)
+      expect(next()[2]).toBe('가. |[(??)]|')
+      expect(next()[0]).toBe('|[(??)]| 문단')
+      expect(next()[1]).toBe('(1) 예문 [(1)] |[(??)]|')
+    })
+
+    it('커서 바로 뒤에 있는 오류 참조를 건너뛰지 않는다', () => {
+      open('[(9)]|[(8)]')
+      count().click()
+      expect(test.lines()).toEqual(['[(??)]|[(??)]|'])
+    })
+
+    it('하나뿐이면 눌러도 그 참조가 선택되어 있고, 문서는 바뀌지 않는다', () => {
+      open('문단|', '(1) [(9)]')
+      const { doc } = test.editor.state
+      count().click()
+      count().click()
+      expect(test.lines()).toEqual(['문단', '(1) |[(??)]|'])
+      expect(test.editor.state.doc).toBe(doc)
+    })
+  })
 })

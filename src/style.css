@@ -42,6 +42,25 @@ body {
   pointer-events: none;
 }
 
+/* 오류 참조의 개수. 하나라도 있으면 본문의 오류 참조와 같은 색으로 눈에 띄게 한다. */
+#toolbar .broken-references {
+  margin-left: auto;
+  border-color: #c5221f;
+  background: #fde4e1;
+  color: #c5221f;
+  white-space: nowrap;
+}
+
+#toolbar .broken-references:hover {
+  background: #fbd0cb;
+}
+
+#toolbar .broken-references:disabled {
+  border-color: transparent;
+  background: none;
+  color: #888;
+}
+
 #editor {
   max-width: 800px;
   margin: 0 auto;

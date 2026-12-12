@@ -13,6 +13,8 @@ interface NumberingState {
   numbering: Numbering
   /** 예문, 하위 예문, 참조에 표시할 글자를 화면에 전하는 decoration */
   decorations: DecorationSet
+  /** 문서 순서대로 늘어놓은 오류 참조의 위치 */
+  brokenReferences: readonly number[]
 }
 
 const numberingKey = new PluginKey<NumberingState>('exampleNumbering')
@@ -40,6 +42,11 @@ export const ExampleNumbering = Extension.create({
 /** 현재 문서의 번호와 기호 */
 export function getNumbering(state: EditorState): Numbering {
   return numberingKey.getState(state)?.numbering ?? new Map()
+}
+
+/** 현재 문서에서 대상이 없는 오류 참조의 위치. 문서 순서대로 늘어놓는다. */
+export function getBrokenReferences(state: EditorState): readonly number[] {
+  return numberingKey.getState(state)?.brokenReferences ?? []
 }
 
 /** 예문, 하위 예문, 참조의 decoration에서 그 자리에 표시할 글자를 찾는다. */
@@ -77,12 +84,14 @@ function numberDocument(doc: ProseMirrorNode): NumberingState {
   const decorations = numbered.map(({ id, from, to }) =>
     Decoration.node(from, to, {}, { displayText: numbering.get(id)?.displayText }),
   )
+  const brokenReferences: number[] = []
   // 뒤에 나오는 예문도 가리킬 수 있으므로 번호를 모두 매긴 다음에 참조를 본다.
   doc.descendants((node, pos) => {
     if (node.type.name !== 'reference') return
     const { status, text } = resolveReference(numbering, node.attrs.targetId)
     const spec = { displayText: text, broken: status === 'broken' }
+    if (spec.broken) brokenReferences.push(pos)
     decorations.push(Decoration.node(pos, pos + node.nodeSize, {}, spec))
   })
-  return { numbering, decorations: DecorationSet.create(doc, decorations) }
+  return { numbering, decorations: DecorationSet.create(doc, decorations), brokenReferences }
 }
