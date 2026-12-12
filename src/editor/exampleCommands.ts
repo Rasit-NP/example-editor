@@ -14,7 +14,7 @@ import { createId } from './exampleIds'
 interface PlaceInExample {
   example: ProseMirrorNode
   examplePos: number
-  /** 커서가 들어 있는 본문이나 하위 예문 */
+  /** 커서가 들어 있는 예문의 글이나 하위 예문 */
   block: ProseMirrorNode
   blockPos: number
   /** 예문 안에서 `block`의 순서. 0부터 센다. */
@@ -22,7 +22,7 @@ interface PlaceInExample {
 }
 
 export function findPlaceInExample($pos: ResolvedPos): PlaceInExample | null {
-  // 예문은 문서 바로 아래에, 본문과 하위 예문은 예문 바로 아래에만 있다.
+  // 예문은 문서 바로 아래에, 예문의 글과 하위 예문은 예문 바로 아래에만 있다.
   if ($pos.depth < 2 || $pos.node(1).type.name !== 'example') return null
   return {
     example: $pos.node(1),
@@ -37,7 +37,6 @@ export function findPlaceInExample($pos: ResolvedPos): PlaceInExample | null {
 export function touchesExample({ $from, $to }: Selection): boolean {
   return findPlaceInExample($from) !== null || findPlaceInExample($to) !== null
 }
-
 
 export function isExample(node: ProseMirrorNode | null | undefined): boolean {
   return node?.type.name === 'example'
@@ -60,7 +59,7 @@ function createSubExample(state: EditorState): ProseMirrorNode {
   return getNodeType('subExample', state.schema).create({ id: createId() })
 }
 
-/** 본문이 빈 예문을 커서가 있는 블록 아래에 넣는다. 빈 문단이면 그 문단을 예문으로 바꾼다. */
+/** 글이 빈 예문을 커서가 있는 블록 아래에 넣는다. 빈 문단이면 그 문단을 예문으로 바꾼다. */
 export const insertExample: Command = (state, dispatch) => {
   if (!dispatch) return true
 
@@ -84,7 +83,10 @@ export const insertExample: Command = (state, dispatch) => {
   return true
 }
 
-/** 본문을 남긴 채 빈 하위 예문을 추가한다. 커서가 본문에 있으면 마지막에 넣는다. */
+/**
+ * Alt+Enter와 [하위 예문] 버튼: 써 둔 글을 나누거나 지우지 않고 빈 하위 예문을 추가한다.
+ * 커서가 예문의 글에 있으면 마지막에, 하위 예문에 있으면 바로 다음에 넣는다.
+ */
 export const addSubExample: Command = (state, dispatch) => {
   const place = findPlaceInExample(state.selection.$head)
   if (!place) return false
@@ -98,35 +100,7 @@ export const addSubExample: Command = (state, dispatch) => {
   return true
 }
 
-/** Tab: 하위 예문이 없는 예문의 본문을 첫 하위 예문으로 바꾼다. */
-export const turnTextIntoSubExample: Command = (state, dispatch) => {
-  const { $from, $to } = state.selection
-  const place = findPlaceInExample($from)
-  if (!place || !$from.sameParent($to)) return false
-  if (isSubExample(place.block) || place.example.childCount > 1) return false
-
-  const subExample = getNodeType('subExample', state.schema)
-  dispatch?.(
-    startAction(state)
-      .setNodeMarkup(place.blockPos, subExample, { id: createId() })
-      .scrollIntoView(),
-  )
-  return true
-}
-
-/** Shift+Tab: 예문에 하나뿐인 하위 예문을 본문으로 되돌린다. */
-export const turnSubExampleIntoText: Command = (state, dispatch) => {
-  const { $from, $to } = state.selection
-  const place = findPlaceInExample($from)
-  if (!place || !$from.sameParent($to)) return false
-  if (!isSubExample(place.block) || place.example.childCount > 1) return false
-
-  const exampleText = getNodeType('exampleText', state.schema)
-  dispatch?.(startAction(state).setNodeMarkup(place.blockPos, exampleText).scrollIntoView())
-  return true
-}
-
-/** 예문 안에서는 할 일이 없는 Tab도 받아서 초점이 편집기 밖으로 나가지 않게 한다. */
+/** 예문 안의 Tab과 Shift+Tab은 아무것도 바꾸지 않고, 키만 받아서 초점이 편집기 밖으로 나가지 않게 한다. */
 export const keepFocusInExample: Command = (state) => touchesExample(state.selection)
 
 /** Enter: 다음 하위 예문을 만들거나, 예문 아래의 일반 문단으로 나온다. */
@@ -144,7 +118,7 @@ export const enterInExample: Command = (state, dispatch) => {
   if (!place) {
     tr.split(tr.selection.from)
   } else if (isSubExample(place.block) && place.block.content.size === 0) {
-    removeSubExample(tr, place)
+    tr.delete(place.blockPos, place.blockPos + place.block.nodeSize)
     moveBelowExample(tr, place.examplePos)
   } else if (!isSubExample(place.block) && place.example.childCount === 1) {
     moveBelowExample(tr, place.examplePos)
@@ -176,15 +150,6 @@ function splitIntoSubExample(tr: Transaction, state: EditorState) {
   ])
 }
 
-/** 하위 예문을 지운다. 하나뿐이면 예문이 비지 않도록 빈 본문으로 바꾼다. */
-function removeSubExample(tr: Transaction, { example, block, blockPos }: PlaceInExample) {
-  if (example.childCount === 1) {
-    tr.setNodeMarkup(blockPos, getNodeType('exampleText', tr.doc.type.schema))
-  } else {
-    tr.delete(blockPos, blockPos + block.nodeSize)
-  }
-}
-
 /** 예문 바로 아래의 빈 문단으로 커서를 옮긴다. 없으면 만든다. */
 function moveBelowExample(tr: Transaction, examplePos: number) {
   const below = examplePos + (tr.doc.nodeAt(examplePos)?.nodeSize ?? 0)
@@ -195,8 +160,8 @@ function moveBelowExample(tr: Transaction, examplePos: number) {
 }
 
 /**
- * Backspace: 빈 하위 예문을 지우거나 빈 예문을 일반 문단으로 바꾼다.
- * 글이 있는 예문의 맨 앞에서는 예문이 풀리거나 통째로 선택되지 않게 막는다.
+ * Backspace: 빈 하위 예문을 지우거나, 하위 예문이 없는 빈 예문을 일반 문단으로 바꾼다.
+ * 그 밖의 예문의 맨 앞에서는 예문이 풀리거나 통째로 선택되지 않게 막는다.
  */
 export const backspaceInExample: Command = (state, dispatch) => {
   const { $from, empty } = state.selection
@@ -204,39 +169,36 @@ export const backspaceInExample: Command = (state, dispatch) => {
   if (!empty || !place || $from.parentOffset > 0) return false
 
   const { example, examplePos, block, blockPos, blockIndex } = place
+  const isEmpty = block.content.size === 0
 
-  if (block.content.size > 0) {
-    // 같은 예문의 앞쪽 글과 합치는 것은 기본 동작에 맡긴다.
-    if (blockIndex > 0) return false
-    const before = state.doc.resolve(examplePos).nodeBefore
-    if (before && isEmptyParagraph(before)) {
-      dispatch?.(
-        startAction(state)
-          .delete(examplePos - before.nodeSize, examplePos)
-          .scrollIntoView(),
-      )
-    }
+  if (isEmpty && isSubExample(block)) {
+    const tr = startAction(state).delete(blockPos, blockPos + block.nodeSize)
+    // 앞에는 늘 예문의 글이 있다.
+    tr.setSelection(Selection.near(tr.doc.resolve(blockPos), -1))
+    dispatch?.(tr.scrollIntoView())
     return true
   }
 
-  if (!dispatch) return true
-  const tr = startAction(state)
-  if (isSubExample(block)) {
-    removeSubExample(tr, place)
-    if (example.childCount > 1) {
-      const $gap = tr.doc.resolve(blockPos)
-      tr.setSelection(Selection.findFrom($gap, -1, true) ?? Selection.near($gap))
-    }
-  } else if (example.childCount === 1) {
+  if (isEmpty && example.childCount === 1) {
     const paragraph = getNodeType('paragraph', state.schema).create()
-    tr.replaceWith(examplePos, examplePos + example.nodeSize, paragraph)
+    const tr = startAction(state).replaceWith(examplePos, examplePos + example.nodeSize, paragraph)
     tr.setSelection(TextSelection.create(tr.doc, examplePos + 1))
-  } else {
-    // 하위 예문이 있는 예문의 빈 본문은 본문만 지운다.
-    tr.delete(blockPos, blockPos + block.nodeSize)
-    tr.setSelection(Selection.near(tr.doc.resolve(blockPos)))
+    dispatch?.(tr.scrollIntoView())
+    return true
   }
-  dispatch(tr.scrollIntoView())
+
+  // 예문의 글이 비어 있으면 첫 하위 예문이 예문의 맨 앞이다. 빈 줄로 끌어올려 합치지 않는다.
+  const atStart = blockIndex === 0 || (blockIndex === 1 && example.child(0).content.size === 0)
+  // 같은 예문의 앞쪽 글과 합치는 것은 기본 동작에 맡긴다.
+  if (!atStart) return false
+  const before = state.doc.resolve(examplePos).nodeBefore
+  if (before && isEmptyParagraph(before)) {
+    dispatch?.(
+      startAction(state)
+        .delete(examplePos - before.nodeSize, examplePos)
+        .scrollIntoView(),
+    )
+  }
   return true
 }
 
@@ -259,7 +221,7 @@ export const deleteBeforeExample: Command = (state, dispatch) => {
   return true
 }
 
-/** Shift+Enter: 같은 본문이나 하위 예문 안에서 줄을 바꾼다. */
+/** Shift+Enter: 같은 예문의 글이나 하위 예문 안에서 줄을 바꾼다. */
 export const breakLineInExample: Command = (state, dispatch) => {
   const { $from, $to } = state.selection
   if (!findPlaceInExample($from) || !$from.sameParent($to)) return false

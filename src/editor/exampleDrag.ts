@@ -1,7 +1,7 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
-import { isExample, isSubExample } from './exampleCommands'
+import { isExample } from './exampleCommands'
 import { canMoveNode, moveNode } from './exampleMove'
 
 /** 누른 자리에서 이만큼(px) 움직여야 끌기로 본다. */
@@ -212,9 +212,8 @@ function findGap(view: EditorView, id: string, { x, y }: Point): Gap | null {
   const example = blocks.find(({ node, rect }) => isExample(node) && y >= rect.top && y <= rect.bottom)
   if (!example) return null
   const parts = measureChildren(view, example.node, example.pos + 1)
-  const first = parts.findIndex(({ node }) => isSubExample(node))
-  // 본문 위에 놓아도 본문 아래의 첫 자리로 본다.
-  return findGapBetween(doc, source.pos, parts, first < 0 ? parts.length : first, y)
+  // 첫 번째는 예문의 글이다. 그 위에 놓아도 바로 아래의 첫 자리로 본다.
+  return findGapBetween(doc, source.pos, parts, 1, y)
 }
 
 interface MeasuredNode {

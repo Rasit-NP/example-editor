@@ -3,6 +3,7 @@ import { chainCommands } from '@tiptap/pm/commands'
 import { Plugin, PluginKey, type Command } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import {
+  addSubExample,
   backspaceInExample,
   breakLineInExample,
   deleteBeforeExample,
@@ -13,8 +14,6 @@ import {
   keepFocusInExample,
   moveAboveFirstExample,
   moveBelowLastExample,
-  turnSubExampleIntoText,
-  turnTextIntoSubExample,
 } from './exampleCommands'
 import {
   moveExampleDown,
@@ -27,8 +26,10 @@ const KEYS: Record<string, Command> = {
   'Mod-Enter': insertExample,
   Enter: enterInExample,
   'Shift-Enter': breakLineInExample,
-  Tab: chainCommands(turnTextIntoSubExample, keepFocusInExample),
-  'Shift-Tab': chainCommands(turnSubExampleIntoText, keepFocusInExample),
+  // 본문에서도 키를 받는다. 넘기면 Chrome이 문단을 나눈다.
+  'Alt-Enter': chainCommands(addSubExample, () => true),
+  Tab: keepFocusInExample,
+  'Shift-Tab': keepFocusInExample,
   Backspace: backspaceInExample,
   'Mod-Backspace': backspaceInExample,
   'Shift-Backspace': backspaceInExample,
@@ -64,7 +65,7 @@ export const ExampleKeymap = Extension.create({
       new Plugin({
         key: new PluginKey('exampleKeymap'),
         props: {
-          handleDOMEvents: { click: handleOutsideClick, keydown: holdFocusWhileComposing },
+          handleDOMEvents: { click: handleOutsideClick, keydown: blockDefaultWhileComposing },
         },
       }),
     ]
@@ -72,11 +73,14 @@ export const ExampleKeymap = Extension.create({
 })
 
 /**
- * 한글을 조합하는 중에는 편집기가 키를 처리하지 않으므로, Tab을 누르면 초점이 밖으로 나간다.
- * 예문 안이면 조합 중인 글과 초점을 그대로 지킨다.
+ * 한글을 조합하는 중에는 편집기가 키를 처리하지 않으므로, 브라우저의 기본 동작이 그대로 일어난다.
+ * Tab은 초점을 밖으로 옮기고 Alt+Enter는 문단을 나눈다. 조합 중인 글과 초점, 문서 구조를 지킨다.
  */
-function holdFocusWhileComposing(view: EditorView, event: KeyboardEvent): boolean {
-  if (!view.composing || event.key !== 'Tab' || !keepFocusInExample(view.state)) return false
+function blockDefaultWhileComposing(view: EditorView, event: KeyboardEvent): boolean {
+  if (!view.composing) return false
+  const isAltEnter = event.key === 'Enter' && event.altKey
+  const isTabInExample = event.key === 'Tab' && keepFocusInExample(view.state)
+  if (!isAltEnter && !isTabInExample) return false
   event.preventDefault()
   return true
 }

@@ -36,19 +36,24 @@ describe('createToolbar', () => {
     expect(document.activeElement).toBe(test.dom)
   })
 
-  it('본문에서 [하위 예문]은 본문을 남기고 마지막에 추가한다', () => {
-    open('(1) 본|문', '가. 하나')
+  it('예문에서 [하위 예문]은 글을 남기고 마지막에 추가한다', () => {
+    open('(1) 예|문', '가. 하나')
     button('하위 예문').click()
-    expect(test.lines()).toEqual(['(1) 본문', '가. 하나', '나. |'])
+    expect(test.lines()).toEqual(['(1) 예문', '가. 하나', '나. |'])
     test.undo()
-    expect(test.lines()).toEqual(['(1) 본|문', '가. 하나'])
+    expect(test.lines()).toEqual(['(1) 예|문', '가. 하나'])
   })
 
   it('하위 예문에서 [하위 예문]은 그다음에 추가한다', () => {
-    open('(1) 가. 하|나', '나. 둘')
+    open('(1) ', '가. 하|나', '나. 둘')
     button('하위 예문').click()
-    expect(test.lines()).toEqual(['(1) 가. 하나', '나. |', '다. 둘'])
+    expect(test.lines()).toEqual(['(1) ', '가. 하나', '나. |', '다. 둘'])
     expect(new Set(test.ids()).size).toBe(4)
+  })
+
+  it('[하위 예문]의 설명에 단축키를 적는다', () => {
+    open('(1) |')
+    expect(button('하위 예문').title).toBe('하위 예문 추가 (Alt+Enter)')
   })
 
   it('[하위 예문]은 커서가 예문 안에 있을 때만 누를 수 있다', () => {

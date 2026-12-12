@@ -1,4 +1,3 @@
-import { getNodeType } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { TextSelection, type Command, type EditorState, type Transaction } from '@tiptap/pm/state'
 import {
@@ -14,7 +13,7 @@ type Direction = -1 | 1
 
 /**
  * `from`에 있는 예문이나 하위 예문을 `to`로 옮길 수 있는지 본다. `to`는 블록과 블록 사이의 위치다.
- * 예문은 문서 바로 아래에, 하위 예문은 예문 안에서 본문보다 뒤에만 놓인다.
+ * 예문은 문서 바로 아래에, 하위 예문은 예문 안에서 예문의 글보다 뒤에만 놓인다.
  * 제자리면 옮길 것이 없으므로 false다.
  */
 export function canMoveNode(doc: ProseMirrorNode, from: number, to: number): boolean {
@@ -30,18 +29,12 @@ export function canMoveNode(doc: ProseMirrorNode, from: number, to: number): boo
  * 커서나 선택한 글이 옮기는 것 안에 있으면 따라간다.
  */
 export function moveNode(state: EditorState, from: number, to: number): Transaction | null {
-  const { doc, schema, selection } = state
+  const { doc, selection } = state
   const node = doc.nodeAt(from)
   if (!node || !canMoveNode(doc, from, to)) return null
 
   const end = from + node.nodeSize
-  const tr = startAction(state)
-  if (isSubExample(node) && doc.resolve(from).parent.childCount === 1) {
-    // 하나 남은 하위 예문이 떠난 예문은 빈 본문으로 남긴다.
-    tr.replaceWith(from, end, getNodeType('exampleText', schema).create())
-  } else {
-    tr.delete(from, end)
-  }
+  const tr = startAction(state).delete(from, end)
   const movedTo = tr.mapping.map(to)
   tr.insert(movedTo, node)
 
@@ -131,12 +124,8 @@ function findPlaceInNeighbor(
     const example = doc.child(i)
     if (!isExample(example)) continue
     const start = doc.resolve(0).posAtIndex(i) + 1
-    return direction < 0 ? start + example.content.size : start + sizeBeforeSubExamples(example)
+    // 첫 하위 예문 자리는 예문의 글 바로 뒤다.
+    return start + (direction < 0 ? example.content.size : example.child(0).nodeSize)
   }
   return null
-}
-
-function sizeBeforeSubExamples(example: ProseMirrorNode): number {
-  const first = example.firstChild
-  return first && !isSubExample(first) ? first.nodeSize : 0
 }

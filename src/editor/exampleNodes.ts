@@ -12,11 +12,11 @@ const idAttribute: Attribute = {
   renderHTML: ({ id }) => (id ? { 'data-id': id } : {}),
 }
 
-/** 번호가 붙는 예문. 본문과 하위 예문 중 최소 하나를 갖는다. */
+/** 번호가 붙는 예문. 예문의 글이 항상 하나 있고(비어 있어도 된다), 하위 예문이 그 뒤를 따른다. */
 export const Example = Node.create({
   name: 'example',
   group: 'block',
-  content: '(exampleText subExample*) | subExample+',
+  content: 'exampleText subExample*',
 
   addAttributes() {
     return { id: idAttribute }
@@ -35,7 +35,7 @@ export const Example = Node.create({
   },
 })
 
-/** 예문의 본문 */
+/** 예문의 글 */
 export const ExampleText = Node.create({
   name: 'exampleText',
   content: EXAMPLE_INLINE_CONTENT,

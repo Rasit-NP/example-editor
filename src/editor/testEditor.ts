@@ -17,12 +17,13 @@ const KEY_CODES: Record<string, number> = {
 /**
  * 테스트에서 편집기를 조작하고 결과를 글로 읽는 도구.
  *
- * 문서는 본문이나 하위 예문 하나를 한 줄로 적는다.
+ * 문서는 본문 문단, 예문의 글, 하위 예문 하나를 한 줄로 적는다.
  * ```
  * 일반 문단
- * (1) 본문
+ * (1) 예문
  * 가. 하위 예문
- * (2) 가. 본문 없이 하위 예문만 있는 예문
+ * (2) 
+ * 가. 글이 빈 예문의 하위 예문
  * ```
  * `|`는 커서다. 두 번 쓰면 그 사이를 선택한 것이다. `/`는 줄바꿈이다.
  */
@@ -54,12 +55,10 @@ export class TestEditor {
         result.push(this.textOf(block, pos))
         return
       }
-      let prefix = `${this.markerAt(pos)} `
       block.forEach((child, offset) => {
         const childPos = pos + 1 + offset
-        const label = child.type.name === 'subExample' ? `${this.markerAt(childPos)} ` : ''
-        result.push(prefix + label + this.textOf(child, childPos))
-        prefix = ''
+        const marker = this.markerAt(child.type.name === 'subExample' ? childPos : pos)
+        result.push(`${marker} ${this.textOf(child, childPos)}`)
       })
     })
     return result
@@ -127,6 +126,7 @@ export class TestEditor {
     for (const line of lines) {
       const match = /^(\(\d+\) )?([가-힣]\. )?(.*)$/.exec(line)
       const [, number, label, text = ''] = match ?? []
+      if (number && label) throw new Error(`하위 예문은 예문 번호와 다른 줄에 적습니다: ${line}`)
       if (number) content.push({ type: 'example', content: [] })
       const type = label ? 'subExample' : number ? 'exampleText' : 'paragraph'
       const block = { type, content: parseText(text) }
