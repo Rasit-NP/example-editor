@@ -22,6 +22,7 @@ doc
  ├─ example         attrs { id }
  │    ├─ exampleText?               선택: 하위 예문 없이 쓰는 예문 본문 (인라인)
  │    └─ subExample*  attrs { id }  하위 예문 (인라인)
+ │    ※ exampleText와 subExample의 인라인에는 줄바꿈도 들어간다 (D-38)
  │    ※ exampleText와 subExample 중 최소 하나는 있어야 한다
  └─ ...
 
