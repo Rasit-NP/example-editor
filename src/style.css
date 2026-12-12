@@ -6,6 +6,42 @@ body {
   line-height: 1.7;
 }
 
+#toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  gap: 8px;
+  max-width: 800px;
+  height: 48px;
+  margin: 0 auto;
+  padding: 8px 56px;
+  border-bottom: 1px solid #ddd;
+  background: #fff;
+}
+
+#toolbar button {
+  padding: 0 12px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+#toolbar button:hover {
+  background: #f0f0f0;
+}
+
+#toolbar button:disabled {
+  color: #aaa;
+  /* 누를 수 없는 버튼을 눌러도 편집기의 커서가 사라지지 않게 도구 모음이 대신 받는다. */
+  pointer-events: none;
+}
+
 #editor {
   max-width: 800px;
   margin: 0 auto;
@@ -13,7 +49,7 @@ body {
 
 #editor .tiptap {
   box-sizing: border-box;
-  min-height: 100vh;
+  min-height: calc(100vh - 49px);
   padding: 48px 56px;
   background: #fff;
   outline: none;

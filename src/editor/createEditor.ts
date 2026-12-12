@@ -35,6 +35,9 @@ export function createEditor(element: HTMLElement): Editor {
     enablePasteRules: false,
     editorProps: {
       attributes: { 'aria-label': '본문' },
+      // 화면 위에 붙어 있는 도구 모음(48px)이 커서를 가리지 않게 여유를 두고 넘긴다.
+      scrollThreshold: { top: 56, right: 0, bottom: 0, left: 0 },
+      scrollMargin: { top: 64, right: 5, bottom: 24, left: 5 },
     },
   })
 }
