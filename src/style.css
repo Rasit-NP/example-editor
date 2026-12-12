@@ -22,3 +22,42 @@ body {
 #editor .tiptap p {
   margin: 0 0 0.5em;
 }
+
+/* 번호와 글을 나란히 두어, 여러 줄이 되어도 글이 번호 아래로 들어가지 않는다. */
+#editor .example,
+#editor .sub-example {
+  display: flex;
+}
+
+#editor .example {
+  margin: 0 0 0.5em;
+}
+
+#editor .sub-example {
+  padding-left: 1em;
+}
+
+#editor .example-marker {
+  flex: none;
+  min-width: 2.75em;
+}
+
+#editor .sub-example-marker {
+  flex: none;
+  min-width: 1.75em;
+}
+
+#editor .example-marker,
+#editor .sub-example-marker {
+  user-select: none;
+}
+
+#editor .example-content,
+#editor .sub-example-content {
+  flex: 1;
+  min-width: 0;
+}
+
+#editor .ProseMirror-selectednode {
+  outline: 2px solid #8ab4f8;
+}

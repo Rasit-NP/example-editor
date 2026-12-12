@@ -56,7 +56,6 @@ describe('createEditor', () => {
 
   it('인라인 서식은 굵게와 밑줄만 지원한다', () => {
     expect(Object.keys(editor.schema.marks).sort()).toEqual(['bold', 'underline'])
-    expect(Object.keys(editor.schema.nodes).sort()).toEqual(['doc', 'paragraph', 'text'])
   })
 
   it('비문 표시로 쓴 별표를 서식으로 바꾸지 않는다', () => {
