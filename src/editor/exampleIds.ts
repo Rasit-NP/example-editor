@@ -14,6 +14,16 @@ export function createId(): string {
 export const ExampleIds = Extension.create({
   name: 'exampleIds',
 
+  /**
+   * 편집기의 기본 기능은 전체를 선택한 채 한 동작으로 문서가 비면 남은 블록의 속성을 초기화한다.
+   * 그러면 하위 예문이 id를 잃고 다시 실행할 때마다 새 id를 받아서 참조가 끊어지므로,
+   * 예문이 남아 있는 문서에서는 그 기능을 쓰지 않는다.
+   */
+  dispatchTransaction({ transaction, next }) {
+    if (hasExample(transaction.doc)) transaction.setMeta('preventClearDocument', true)
+    next(transaction)
+  },
+
   addProseMirrorPlugins() {
     return [
       new Plugin({
@@ -32,6 +42,10 @@ export const ExampleIds = Extension.create({
     ]
   },
 })
+
+function hasExample(doc: ProseMirrorNode): boolean {
+  return doc.children.some((block) => block.type.name === 'example')
+}
 
 function findNodesNeedingId(doc: ProseMirrorNode): number[] {
   const seen = new Set<string>()

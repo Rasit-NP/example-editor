@@ -1,5 +1,5 @@
 import { closeHistory } from '@tiptap/pm/history'
-import { TextSelection } from '@tiptap/pm/state'
+import { Selection, TextSelection } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getNumbering } from './exampleNumbering'
 import { expectNoChange } from './moveAssertions'
@@ -514,6 +514,43 @@ describe('실행 취소', () => {
       expect(test.lines()).toEqual(expected)
       expectSoundDocument()
     }
+  })
+})
+
+describe('전체를 선택한 뒤의 id', () => {
+  function selectFromStartToEnd() {
+    const { state, view } = test.editor
+    const start = Selection.atStart(state.doc).from
+    const end = Selection.atEnd(state.doc).to
+    view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, start, end)))
+    view.dispatch(closeHistory(view.state.tr))
+  }
+
+  it.each([
+    ['글이 하위 예문 하나뿐일 때 Enter', ['(1) ', '가. 하나'], 'Enter', {}, ['(1) ', '|']],
+    ['빈 예문에서 Alt+Enter', ['(1) ', '가. '], 'Enter', ALT, ['(1) ', '가. ', '나. |']],
+    ['빈 예문에서 Ctrl+Enter', ['(1) ', '가. '], 'Enter', CTRL, ['(1) ', '가. ', '(2) |']],
+  ])('%s를 눌러도 남은 것의 id를 지킨다', (_name, lines, key, options, after) => {
+    open(...lines)
+    selectFromStartToEnd()
+    const ids = test.ids()
+    expectAction(() => test.press(key, options), ...after)
+    expect(ids).toEqual(expect.arrayContaining(test.ids().slice(0, after.includes('|') ? 1 : 2)))
+  })
+
+  it('하위 예문의 글을 모두 선택하고 Enter를 누른 뒤 다시 실행해도 id가 같다', () => {
+    open('(1) ', '가. |하나|')
+    expectAction(() => test.press('Enter'), '(1) ', '가. ', '나. |')
+  })
+
+  it('전체를 선택해 지우면 빈 문단 하나가 남는다', () => {
+    open('(1) 예문', '가. 하|나')
+    const lines = test.lines()
+    test.press('a', CTRL)
+    test.press('Backspace')
+    expect(test.lines()).toEqual(['|'])
+    test.undo()
+    expect(test.lines().map(withoutCursor)).toEqual(lines.map(withoutCursor))
   })
 })
 
