@@ -6,6 +6,7 @@ import { Text } from '@tiptap/extension-text'
 import { Underline } from '@tiptap/extension-underline'
 import { UndoRedo } from '@tiptap/extensions'
 import { Clipboard } from './clipboard'
+import { DeleteWarning } from './deleteWarning'
 import { ExampleIds } from './exampleIds'
 import { ExampleKeymap } from './exampleKeymap'
 import { Example, ExampleLineBreak, ExampleText, SubExample } from './exampleNodes'
@@ -35,6 +36,7 @@ export function createEditor(element: HTMLElement): Editor {
       ExampleKeymap,
       ExampleSelecting,
       Clipboard,
+      DeleteWarning,
       ReferencePicker,
     ],
     // `**글자**`를 굵게로 바꾸는 식의 마크다운 자동 변환을 끈다.
