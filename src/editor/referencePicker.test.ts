@@ -1,0 +1,441 @@
+import { AllSelection } from '@tiptap/pm/state'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TestEditor } from './testEditor'
+import { createToolbar } from './toolbar'
+
+const CTRL = { ctrlKey: true }
+const KEY_CODES: Record<string, number> = { Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40, Tab: 9 }
+
+let test: TestEditor
+
+function open(...lines: string[]) {
+  test = new TestEditor(...lines)
+  test.dom.focus()
+}
+
+/** 예문이 `count`개이고 본문에 커서가 있는 문서 */
+function openMany(count: number) {
+  open('|', ...Array.from({ length: count }, (_, i) => `(${i + 1}) 예문`))
+}
+
+function popup(): HTMLElement | null {
+  return document.querySelector('.reference-popup')
+}
+
+function input(): HTMLInputElement {
+  const element = popup()?.querySelector('input')
+  if (!element) throw new Error('참조 목록이 열려 있지 않습니다.')
+  return element
+}
+
+/** 목록에 보이는 항목. 선택된 항목에는 `>`를 붙인다. */
+function options(): string[] {
+  return [...(popup()?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])]
+    .filter((row) => !row.hidden)
+    .map((row) => {
+      const text = [...row.children].map(({ textContent }) => textContent).join(' ')
+      return row.getAttribute('aria-selected') === 'true' ? `>${text}` : text
+    })
+}
+
+function selectedOption(): string | undefined {
+  return options().find((option) => option.startsWith('>'))
+}
+
+function search(text: string) {
+  input().value = text
+  input().dispatchEvent(new InputEvent('input', { bubbles: true }))
+}
+
+/** 검색 칸에 keydown을 보낸다. 목록이 키를 처리했으면 true를 돌려준다. */
+function press(key: string, init: KeyboardEventInit = {}): boolean {
+  return !input().dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key,
+      keyCode: KEY_CODES[key] ?? 0,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    }),
+  )
+}
+
+function mouse(target: Element, type: 'mousedown' | 'click'): boolean {
+  return !target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }))
+}
+
+afterEach(() => {
+  test.destroy()
+  expect(popup()).toBeNull()
+  vi.useRealTimers()
+})
+
+describe('참조 목록 열기', () => {
+  it.each([
+    ['본문', ['앞|뒤', '(1) 하나'], ['앞[(1)]|뒤', '(1) 하나']],
+    ['예문', ['(1) 앞|뒤'], ['(1) 앞[(1)]|뒤']],
+    ['하위 예문', ['(1) 하나', '가. |'], ['(1) 하나', '가. [(1)]|']],
+  ])('%s에서 ((를 입력하거나 Ctrl+K를 누르면 열리고 검색 칸에 초점이 간다', (_name, lines, after) => {
+    for (const start of [() => test.type('(('), () => expect(test.press('k', CTRL)).toBe(true)]) {
+      open(...lines)
+      start()
+      expect(document.activeElement).toBe(input())
+      press('Enter')
+      expect(test.lines()).toEqual(after)
+      expect(document.activeElement).toBe(test.dom)
+      test.destroy()
+    }
+    open('|')
+  })
+
+  it('[참조] 버튼으로 연다', () => {
+    open('문단|', '(1) 하나')
+    const toolbar = document.createElement('div')
+    createToolbar(toolbar, test.editor)
+    const button = [...toolbar.children].find(({ textContent }) => textContent === '참조')
+    ;(button as HTMLButtonElement).click()
+    expect(document.activeElement).toBe(input())
+    press('Enter')
+    expect(test.lines()[0]).toBe('문단[(1)]|')
+  })
+
+  it('한글 입력 상태의 Ctrl+K로도 연다', () => {
+    open('|', '(1) 하나')
+    test.press('ㅏ', { ...CTRL, keyCode: 75, code: 'KeyK' })
+    expect(popup()).not.toBeNull()
+  })
+
+  it('괄호 하나나 떨어져 있는 괄호로는 열리지 않는다', () => {
+    open('|', '(1) 하나')
+    test.type('(가(나')
+    expect(popup()).toBeNull()
+    expect(test.lines()[0]).toBe('(가(나|')
+  })
+
+  it('붙여넣기, 실행 취소, 커서 옮기기로는 열리지 않는다', () => {
+    open('|', '(1) 하나')
+    test.editor.view.pasteText('((', new Event('paste') as ClipboardEvent)
+    expect(test.lines()[0]).toBe('((|')
+    test.editor.commands.setTextSelection(1)
+    test.editor.commands.setTextSelection(3)
+    test.undo()
+    test.redo()
+    expect(test.lines()[0]).toContain('((')
+    expect(popup()).toBeNull()
+  })
+})
+
+describe('참조 목록', () => {
+  it('모든 예문과 하위 예문을 문서 순서대로 번호와 글로 보여 준다', () => {
+    open('|본문', '(1) 하나/둘', '가. [(2)]과 같다', '문단', '(2) ', '가. ')
+    test.press('k', CTRL)
+    expect(options()).toEqual([
+      '>(1) 하나 둘',
+      '가. (2)과 같다 (1가)',
+      '(2) (내용 없음)',
+      '가. (내용 없음) (2가)',
+    ])
+  })
+
+  it.each([
+    ['본문에서는 바로 앞의 예문', ['(1) 하나', '(2) 둘', '가. 둘', '문단', '|', '(3) 셋'], '>(2) 둘'],
+    ['예문 안에서는 그 앞의 예문', ['(1) 하나', '(2) 둘', '가. 가|나', '(3) 셋'], '>(1) 하나'],
+    ['앞에 예문이 없으면 첫 항목', ['|', '(1) 하나', '(2) 둘'], '>(1) 하나'],
+  ])('처음에는 %s이 선택되어 있다', (_name, lines, expected) => {
+    open(...lines)
+    test.type('((')
+    expect(selectedOption()).toBe(expected)
+  })
+
+  it('예문이 없으면 없다고 알리고 Enter를 눌러도 넣지 않는다', () => {
+    open('|')
+    test.type('((')
+    expect(popup()?.querySelector('[role="status"]')?.textContent).toBe('예문이 없습니다.')
+    expect(press('Enter')).toBe(true)
+    expect(popup()).not.toBeNull()
+    expect(test.lines()).toEqual(['((|'])
+  })
+
+  it('검색 칸과 목록에 ARIA 역할과 상태를 단다', () => {
+    open('|', '(1) 하나', '(2) 둘')
+    test.type('((')
+    const list = popup()?.querySelector('[role="listbox"]')
+    expect(input().getAttribute('role')).toBe('combobox')
+    expect(input().getAttribute('aria-controls')).toBe(list?.id)
+    expect(input().getAttribute('aria-expanded')).toBe('true')
+    press('ArrowDown')
+    const active = document.getElementById(input().getAttribute('aria-activedescendant') ?? '')
+    expect(active?.textContent).toContain('(2)')
+    search('없는 글')
+    expect(input().getAttribute('aria-expanded')).toBe('false')
+    expect(input().hasAttribute('aria-activedescendant')).toBe(false)
+  })
+})
+
+describe('참조 검색', () => {
+  it.each([
+    ['((', () => test.type('((')],
+    ['Ctrl+K', () => test.press('k', CTRL)],
+  ])('%s → 87 → Enter만으로 (87)을 넣는다', (_name, start) => {
+    openMany(100)
+    start()
+    search('87')
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(87)]|')
+  })
+
+  it('3을 입력하면 (13)이나 (30)이 아니라 (3)을 선택한다', () => {
+    open(
+      ...['|', '(1) 3번 글', '(2) 둘', '(3) 셋', '가. 하나'],
+      ...Array.from({ length: 30 }, (_, i) => `(${i + 4}) 예문`),
+    )
+    test.type('((')
+    search('3')
+    expect(options().slice(0, 4)).toEqual(['(1) 3번 글', '>(3) 셋', '가. 하나 (3가)', '(30) 예문'])
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(3)]|')
+  })
+
+  it.each(['2나', '(2나)', ' 2 나 '])('하위 예문의 번호 %s로 고른다', (query) => {
+    open('|', '(1) 2나', '(2) ', '가. 하나', '나. 둘')
+    test.type('((')
+    search(query)
+    expect(selectedOption()).toBe('>나. 둘 (2나)')
+  })
+
+  it('예문에 쓴 글로 좁히고 하위 예문이 어느 예문의 것인지 보여 준다', () => {
+    open('|', '(1) 철수가 잔다', '가. 영희가 ABC', '(2) 영희가 간다')
+    test.type('((')
+    search('영희가')
+    expect(options()).toEqual(['>가. 영희가 ABC (1가)', '(2) 영희가 간다'])
+    search('abc')
+    expect(options()).toEqual(['>가. 영희가 ABC (1가)'])
+    search('')
+    expect(options()).toHaveLength(3)
+  })
+
+  it('맞는 항목이 없으면 알리고 Enter를 눌러도 넣지 않는다', () => {
+    open('|', '(1) 하나')
+    test.type('((')
+    search('99')
+    expect(options()).toEqual([])
+    expect(popup()?.querySelector('[role="status"]')?.textContent).toBe('맞는 예문이 없습니다.')
+    press('Enter')
+    press('ArrowDown')
+    expect(test.lines()[0]).toBe('((|')
+    expect(popup()).not.toBeNull()
+  })
+
+  it('괄호만 입력하면 번호로 보지 않는다', () => {
+    open('|', '(1) 하나')
+    test.type('((')
+    search('(')
+    expect(options()).toEqual([])
+  })
+})
+
+describe('참조 고르기', () => {
+  it('↑, ↓로 옮기고 양 끝에서는 멈춘다', () => {
+    open('|', '(1) 하나', '(2) 둘')
+    test.type('((')
+    press('ArrowUp')
+    expect(selectedOption()).toBe('>(1) 하나')
+    press('ArrowDown')
+    press('ArrowDown')
+    expect(selectedOption()).toBe('>(2) 둘')
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(2)]|')
+  })
+
+  it('클릭으로 고르고, 누르는 동안 초점은 검색 칸에 남는다', () => {
+    open('|', '(1) 하나', '가. 둘')
+    test.type('((')
+    const text = popup()!.querySelectorAll('[role="option"]')[1]!.lastElementChild!
+    expect(mouse(text, 'mousedown')).toBe(true)
+    mouse(text, 'click')
+    expect(test.lines()[0]).toBe('[(1가)]|')
+    expect(document.activeElement).toBe(test.dom)
+  })
+
+  it.each([
+    ['((', () => test.type('(('), '앞((|뒤'],
+    ['Ctrl+K', () => test.press('k', CTRL), '앞|뒤'],
+  ])('%s로 넣은 참조는 앞뒤의 입력과 따로 한 번에 되돌아간다', (_name, start, undone) => {
+    open('|뒤', '(1) 하나')
+    test.type('앞')
+    start()
+    press('Enter')
+    test.type('은')
+    expect(test.lines()[0]).toBe('앞[(1)]은|뒤')
+    test.undo()
+    expect(test.lines()[0]?.replace('|', '')).toBe('앞[(1)]뒤')
+    test.undo()
+    expect(test.lines()[0]).toBe(undone)
+    expect(popup()).toBeNull()
+    test.redo()
+    expect(test.lines()[0]?.replace('|', '')).toBe('앞[(1)]뒤')
+  })
+
+  it('선택한 글은 지우지 않고 그 끝에 넣는다', () => {
+    open('앞|가운데|뒤', '(1) 하나')
+    test.press('k', CTRL)
+    press('Enter')
+    expect(test.lines()[0]).toBe('앞가운데[(1)]|뒤')
+  })
+
+  it('전체를 선택했으면 마지막 글의 끝에 넣는다', () => {
+    open('문단', '(1) 하|나')
+    const { state, view } = test.editor
+    view.dispatch(state.tr.setSelection(new AllSelection(state.doc)))
+    test.press('k', CTRL)
+    press('Enter')
+    expect(test.lines()).toEqual(['문단', '(1) 하나[(1)]|'])
+  })
+
+  it('둘레의 서식을 이어 간다', () => {
+    open('|굵게|', '(1) 하나')
+    test.editor.commands.toggleBold()
+    test.editor.commands.setTextSelection(3)
+    test.type('((')
+    press('Enter')
+    test.type('는')
+    expect(test.dom.querySelector('strong')?.textContent).toBe('굵게(1)는')
+  })
+})
+
+describe('참조 넣기 취소', () => {
+  it('((로 열었으면 Esc를 눌러도 ((와 검색 칸의 글이 남고 다시 열리지 않는다', () => {
+    open('앞|뒤', '(1) 하나')
+    test.type('((')
+    search('8 가')
+    press('Escape')
+    expect(popup()).toBeNull()
+    expect(test.lines()[0]).toBe('앞((8 가|뒤')
+    expect(document.activeElement).toBe(test.dom)
+    test.type('나')
+    expect(test.lines()[0]).toBe('앞((8 가나|뒤')
+    test.editor.commands.setTextSelection(4)
+    expect(popup()).toBeNull()
+  })
+
+  it('Ctrl+K로 열었으면 문서와 선택한 글을 그대로 둔다', () => {
+    const lines = ['앞|가운데|뒤', '(1) 하나']
+    open(...lines)
+    test.press('k', CTRL)
+    search('87')
+    press('Escape')
+    expect(test.lines()).toEqual(lines)
+    expect(document.activeElement).toBe(test.dom)
+  })
+
+  it('목록 밖을 누르면 Esc와 같이 닫힌다', () => {
+    open('앞|', '(1) 하나')
+    test.type('((')
+    search('87')
+    mouse(input(), 'mousedown')
+    expect(popup()).not.toBeNull()
+    mouse(document.body, 'mousedown')
+    expect(popup()).toBeNull()
+    expect(test.lines()[0]).toBe('앞((87|')
+  })
+
+  it('Tab과 Ctrl+K를 눌러도 초점이 검색 칸에 남는다', () => {
+    open('|', '(1) 하나')
+    test.type('((')
+    expect(press('Tab')).toBe(true)
+    expect(press('k', CTRL)).toBe(true)
+    expect(document.activeElement).toBe(input())
+  })
+})
+
+describe('열려 있는 동안 문서가 바뀔 때', () => {
+  it('목록을 새로 채우고 넣을 자리를 따라간다', () => {
+    open('|', '(1) 하나')
+    test.type('((')
+    const { state, view } = test.editor
+    view.dispatch(state.tr.insertText('앞', 1))
+    const example = view.state.doc.lastChild!
+    view.dispatch(view.state.tr.insert(view.state.doc.content.size, example))
+    expect(options()).toEqual(['>(1) 하나', '(2) 하나'])
+    press('Enter')
+    expect(test.lines()[0]).toBe('앞[(1)]|')
+  })
+
+  it('((가 지워지면 닫는다', () => {
+    open('|', '(1) 하나')
+    test.type('((')
+    test.editor.view.dispatch(test.editor.state.tr.delete(2, 3))
+    expect(popup()).toBeNull()
+  })
+})
+
+describe('한글 조합과 참조 목록', () => {
+  it.each(['Enter', 'Process'])(
+    '검색 칸에서 조합 중에 온 키(%s)는 넘기고, 끝난 뒤의 키로 한 번만 고른다',
+    (key) => {
+      const composing = { isComposing: true, keyCode: 229 }
+      open('|', '(1) ', '가. 하나', '나. 둘')
+      test.type('((')
+      search('1ㄱ')
+      search('1가')
+      expect(press(key, composing)).toBe(false)
+      expect(popup()).not.toBeNull()
+      // 조합이 끝날 때 같은 글로 다시 온다.
+      search('1가')
+      press('Enter')
+      expect(test.lines()[0]).toBe('[(1가)]|')
+    },
+  )
+
+  it('조합 중의 ↓는 넘기고, 화살표로 고른 항목을 조합이 끝날 때 잃지 않는다', () => {
+    open('|', '(1) 가나', '(2) 가다', '(3) 가라')
+    test.type('((')
+    search('가')
+    press('ArrowDown', { isComposing: true, keyCode: 229 })
+    expect(selectedOption()).toBe('>(1) 가나')
+    press('ArrowDown')
+    search('가')
+    expect(selectedOption()).toBe('>(2) 가다')
+  })
+
+  it('편집기에서 조합 중에 누른 Ctrl+K는 조합이 끝난 뒤에 연다', () => {
+    vi.useFakeTimers()
+    open('|', '(1) 하나')
+    const composition = test.compose('밥')
+    // 막지 않으면 Chrome이 주소 표시줄로 간다.
+    expect(test.press('k', { ...CTRL, code: 'KeyK', keyCode: 229, isComposing: true })).toBe(true)
+    expect(popup()).toBeNull()
+    composition.end()
+    vi.runAllTimers()
+    press('Enter')
+    expect(test.lines()[0]).toBe('밥[(1)]|')
+  })
+
+  it('조합으로 들어온 ((는 조합이 끝난 뒤에 연다', () => {
+    vi.useFakeTimers()
+    open('|', '(1) 하나')
+    const composition = test.compose('((')
+    expect(popup()).toBeNull()
+    composition.end()
+    vi.runAllTimers()
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(1)]|')
+  })
+})
+
+describe('예문이 많은 문서', () => {
+  it('예문 500개와 참조 500개에서도 번호로 바로 고르고 모든 참조를 맞춘다', () => {
+    open(
+      '|',
+      ...Array.from({ length: 500 }, (_, i) => [`(${i + 1}) 예문`, `본문 [(${i + 1})]`]).flat(),
+    )
+    test.type('((')
+    search('499')
+    press('Enter')
+    test.press('Enter', CTRL)
+    const references = [...test.dom.querySelectorAll('.reference')].map((dom) => dom.textContent)
+    expect(references).toHaveLength(501)
+    expect(references[0]).toBe('(500)')
+    expect(references.slice(1)).toEqual(Array.from({ length: 500 }, (_, i) => `(${i + 2})`))
+  })
+})
