@@ -3,6 +3,7 @@ import { TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import { isExample } from './exampleCommands'
 import { canMoveNode, moveNode } from './exampleMove'
+import { ExampleSelection } from './exampleSelection'
 
 /** 누른 자리에서 이만큼(px) 움직여야 끌기로 본다. */
 const DRAG_DISTANCE = 4
@@ -25,7 +26,8 @@ interface Gap {
 }
 
 /**
- * 번호나 기호를 누르면 예문이나 하위 예문을 끌기 시작한다. `pos`는 누른 예문이나 하위 예문의 위치다.
+ * 번호나 기호를 누르면 예문이나 하위 예문을 끌기 시작한다. 끌지 않고 떼면 그것을 통째로 선택한다.
+ * `pos`는 누른 예문이나 하위 예문의 위치다.
  *
  * 브라우저의 끌어 놓기 기능을 쓰지 않고 마우스 움직임을 직접 따라간다. 그래야 선택한 글을 끄는
  * 기본 동작과 섞이지 않고, 놓기 전까지 문서가 바뀌지 않는다.
@@ -69,7 +71,7 @@ export function startDrag(view: EditorView, pos: number, event: MouseEvent) {
   const beginDrag = () => {
     phase = 'dragging'
     // 커서를 끄는 것 안에 두어, 놓은 뒤와 실행 취소한 뒤에 화면이 엉뚱한 곳으로 넘어가지 않게 한다.
-    placeCursor(view, id, false)
+    placeCursor(view, id)
     line = document.createElement('div')
     line.className = 'drop-line'
     document.body.append(line)
@@ -138,7 +140,7 @@ export function startDrag(view: EditorView, pos: number, event: MouseEvent) {
     pointer = { x: event.clientX, y: event.clientY }
     const endedPhase = phase
     finish()
-    if (endedPhase === 'pressed') placeCursor(view, id, true)
+    if (endedPhase === 'pressed') select(view, id)
     else swallowClick()
     if (endedPhase === 'dragging') drop(view, id, pointer)
     view.focus()
@@ -152,13 +154,20 @@ function drop(view: EditorView, id: string, point: Point) {
   if (tr) view.dispatch(tr.scrollIntoView())
 }
 
-/** 예문이나 하위 예문의 맨 앞에 커서를 둔다. `always`가 아니면 이미 그 안에 있는 커서는 그대로 둔다. */
-function placeCursor(view: EditorView, id: string, always: boolean) {
+/** 예문이나 하위 예문을 통째로 선택한다. */
+function select(view: EditorView, id: string) {
+  const { doc, tr } = view.state
+  const source = findById(doc, id)
+  if (source) view.dispatch(tr.setSelection(ExampleSelection.create(doc, source.pos)))
+}
+
+/** 예문이나 하위 예문의 맨 앞에 커서를 둔다. 이미 그 안에 있는 커서와 선택은 그대로 둔다. */
+function placeCursor(view: EditorView, id: string) {
   const { doc, selection, tr } = view.state
   const source = findById(doc, id)
   if (!source) return
   const { node, pos } = source
-  if (!always && selection.from > pos && selection.to < pos + node.nodeSize) return
+  if (selection.from >= pos && selection.to <= pos + node.nodeSize) return
   const textStart = pos + (node.isTextblock ? 1 : 2)
   view.dispatch(tr.setSelection(TextSelection.create(doc, textStart)))
 }

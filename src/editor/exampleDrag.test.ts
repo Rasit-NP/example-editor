@@ -72,12 +72,7 @@ function mouse(type: string, options: MouseEventInit, target: Element = document
 const upper = (index: number) => topOfLine(index) + LINE / 4
 const lower = (index: number) => topOfLine(index) + (LINE * 3) / 4
 
-function marker(text: string, nth = 0): Element {
-  const markers = [...test.dom.querySelectorAll('.example-marker, .sub-example-marker')]
-  const found = markers.filter(({ textContent }) => textContent === text)[nth]
-  if (!found) throw new Error(`${text} 표시가 없습니다.`)
-  return found
-}
+const marker = (text: string, nth?: number) => test.marker(text, nth)
 
 function press(element: Element, options: MouseEventInit = {}): boolean {
   return mouse('mousedown', { clientX: 10, clientY: TOP, ...options }, element)
@@ -275,14 +270,26 @@ describe('옮기지 않는 끌기', () => {
     })
   })
 
-  it('누르기만 하면 그 글의 맨 앞에 커서를 둔다', () => {
+  it('누르기만 하면 옮기지 않고 누른 것을 통째로 선택한다', () => {
     open('(1) 하나|', '(2) 예문', '가. 둘')
     press(marker('가.'))
     release(TOP)
-    expect(test.lines()).toEqual(['(1) 하나', '(2) 예문', '가. |둘'])
+    expect(test.selected()).toBe('가.')
     press(marker('(2)'))
     release(TOP)
-    expect(test.lines()).toEqual(['(1) 하나', '(2) |예문', '가. 둘'])
+    expect(test.selected()).toBe('(2)')
+    expect(test.lines()).toEqual(['(1) 하나', '(2) 예문', '가. 둘'])
+  })
+
+  it('통째로 선택한 것을 끌어도 선택이 따라가고, 실행 취소하면 함께 돌아온다', () => {
+    open('(1) 하나|', '(2) 예문', '가. 둘')
+    test.click('가.')
+    drag(marker('가.'), lower(0))
+    expect(test.lines()).toEqual(['(1) 하나', '가. 둘', '(2) 예문'])
+    expect(test.selected()).toBe('가.')
+    test.undo()
+    expect(test.lines()).toEqual(['(1) 하나', '(2) 예문', '가. 둘'])
+    expect(test.selected()).toBe('가.')
   })
 })
 
