@@ -1,5 +1,11 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import { TextSelection, type Command, type EditorState, type Transaction } from '@tiptap/pm/state'
+import {
+  NodeSelection,
+  TextSelection,
+  type Command,
+  type EditorState,
+  type Transaction,
+} from '@tiptap/pm/state'
 import {
   findPlaceInExample,
   isExample,
@@ -26,7 +32,7 @@ export function canMoveNode(doc: ProseMirrorNode, from: number, to: number): boo
 /**
  * 예문이나 하위 예문을 옮긴다. 키보드와 마우스가 함께 쓴다. 옮길 수 없는 자리면 null이다.
  * 빼고 넣는 것을 트랜잭션 하나에서 하므로 옮긴 것과 그 안의 id, 글, 서식이 그대로 남는다.
- * 커서나 선택한 글이 옮기는 것 안에 있으면 따라간다.
+ * 커서, 선택한 글, 선택한 참조가 옮기는 것 안에 있으면 따라간다.
  */
 export function moveNode(state: EditorState, from: number, to: number): Transaction | null {
   const { doc, selection } = state
@@ -38,10 +44,14 @@ export function moveNode(state: EditorState, from: number, to: number): Transact
   const movedTo = tr.mapping.map(to)
   tr.insert(movedTo, node)
 
-  const { from: selectedFrom, to: selectedTo, anchor, head } = selection
-  if (selection instanceof TextSelection && selectedFrom > from && selectedTo < end) {
+  if (selection.from > from && selection.to < end) {
     const shift = movedTo - from
-    tr.setSelection(TextSelection.create(tr.doc, anchor + shift, head + shift))
+    if (selection instanceof TextSelection) {
+      const { anchor, head } = selection
+      tr.setSelection(TextSelection.create(tr.doc, anchor + shift, head + shift))
+    } else if (selection instanceof NodeSelection) {
+      tr.setSelection(NodeSelection.create(tr.doc, selection.from + shift))
+    }
   }
   return tr
 }
