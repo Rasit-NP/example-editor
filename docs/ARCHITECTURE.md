@@ -20,9 +20,9 @@
 doc
  ├─ paragraph                       인라인: text(굵게·밑줄 mark), reference
  ├─ example         attrs { id }
- │    ├─ exampleText?               선택: 하위 예문 없이 쓰는 예문 본문 (인라인)
+ │    ├─ exampleText                예문의 글. 항상 하나 있고, 비어 있어도 된다 (인라인, D-39)
  │    └─ subExample*  attrs { id }  하위 예문 (인라인)
- │    ※ exampleText와 subExample 중 최소 하나는 있어야 한다
+ │    ※ exampleText와 subExample의 인라인에는 줄바꿈도 들어간다 (D-38)
  └─ ...
 
 reference (inline, atom)  attrs { targetId }   // 예문 id 또는 하위 예문 id

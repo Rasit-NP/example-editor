@@ -6,6 +6,42 @@ body {
   line-height: 1.7;
 }
 
+#toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  gap: 8px;
+  max-width: 800px;
+  height: 48px;
+  margin: 0 auto;
+  padding: 8px 56px;
+  border-bottom: 1px solid #ddd;
+  background: #fff;
+}
+
+#toolbar button {
+  padding: 0 12px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+#toolbar button:hover {
+  background: #f0f0f0;
+}
+
+#toolbar button:disabled {
+  color: #aaa;
+  /* 누를 수 없는 버튼을 눌러도 편집기의 커서가 사라지지 않게 도구 모음이 대신 받는다. */
+  pointer-events: none;
+}
+
 #editor {
   max-width: 800px;
   margin: 0 auto;
@@ -13,7 +49,7 @@ body {
 
 #editor .tiptap {
   box-sizing: border-box;
-  min-height: 100vh;
+  min-height: calc(100vh - 49px);
   padding: 48px 56px;
   background: #fff;
   outline: none;
@@ -21,4 +57,62 @@ body {
 
 #editor .tiptap p {
   margin: 0 0 0.5em;
+}
+
+/* 번호와 글을 나란히 두어, 여러 줄이 되어도 글이 번호 아래로 들어가지 않는다. */
+#editor .example,
+#editor .sub-example {
+  display: flex;
+}
+
+#editor .example {
+  margin: 0 0 0.5em;
+}
+
+#editor .sub-example {
+  padding-left: 1em;
+}
+
+#editor .example-marker {
+  flex: none;
+  min-width: 2.75em;
+}
+
+#editor .sub-example-marker {
+  flex: none;
+  min-width: 1.75em;
+}
+
+#editor .example-marker,
+#editor .sub-example-marker {
+  /* 글이 여러 줄이어도 번호가 있는 곳만 끄는 손잡이가 되게 한다. */
+  align-self: flex-start;
+  cursor: grab;
+  user-select: none;
+}
+
+#editor .example-content,
+#editor .sub-example-content {
+  flex: 1;
+  min-width: 0;
+}
+
+#editor .ProseMirror-selectednode {
+  outline: 2px solid #8ab4f8;
+}
+
+/* 끌고 있는 예문이나 하위 예문이 놓일 자리. 도구 모음보다는 아래에 둔다. */
+.drop-line {
+  position: fixed;
+  z-index: 0;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: #1a73e8;
+  pointer-events: none;
+}
+
+.dragging-example,
+.dragging-example * {
+  cursor: grabbing !important;
 }

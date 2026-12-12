@@ -1,9 +1,11 @@
 import './style.css'
 import { createEditor } from './editor/createEditor'
+import { createToolbar } from './editor/toolbar'
 
-const element = document.querySelector<HTMLElement>('#editor')
-if (!element) {
-  throw new Error('편집기를 넣을 #editor 요소가 없습니다.')
+createToolbar(findElement('#toolbar'), createEditor(findElement('#editor')))
+
+function findElement(selector: string): HTMLElement {
+  const element = document.querySelector<HTMLElement>(selector)
+  if (!element) throw new Error(`화면에 ${selector} 요소가 없습니다.`)
+  return element
 }
-
-createEditor(element)
