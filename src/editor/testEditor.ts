@@ -174,13 +174,17 @@ export class TestEditor {
 
   /** 글이 `text`인 문단, 예문의 글, 하위 예문에 커서를 둔다. 자리를 정하지 않으면 글의 끝이다. */
   putCursor(text: string, offset = text.length, nth = 0) {
+    this.editor.commands.setTextSelection(this.findLine(text, nth) + 1 + offset)
+  }
+
+  private findLine(text: string, nth = 0): number {
     const found: number[] = []
     this.editor.state.doc.descendants((node, pos) => {
       if (node.isTextblock && node.textContent === text) found.push(pos)
     })
     const pos = found[nth]
     if (pos === undefined) throw new Error(`글이 '${text}'인 줄이 없습니다.`)
-    this.editor.commands.setTextSelection(pos + 1 + offset)
+    return pos
   }
 
   copy(): TestClipboard {
@@ -196,6 +200,45 @@ export class TestEditor {
     const clipboard =
       typeof content === 'string' ? new TestClipboard({ 'text/plain': content }) : content
     this.sendClipboard('paste', clipboard)
+  }
+
+  /**
+   * 선택한 글을 글이 `text`인 줄의 `offset` 자리로 끌어서 놓는다. `outside`를 주면 편집기 밖의 글을 놓는다.
+   * jsdom은 화면 위치를 계산하지 못하므로 놓은 자리를 직접 정한다.
+   */
+  drop(text: string, offset: number, outside?: string, options: MouseEventInit = {}): DragEvent {
+    const { view } = this.editor
+    const data = Object.assign(new TestClipboard(), { files: [] })
+    const send = (type: string) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, ...options })
+      this.dom.dispatchEvent(Object.assign(event, { dataTransfer: data }))
+      return event as DragEvent
+    }
+    const pos = this.findLine(text) + 1 + offset
+    const { posAtCoords } = view
+    view.posAtCoords = () => ({ pos, inside: -1, affinity: 0 })
+    if (outside === undefined) send('dragstart')
+    else data.setData('text/plain', outside)
+    const event = send('drop')
+    view.posAtCoords = posAtCoords
+    return event
+  }
+
+  /** 지우기 전에 묻는 창에 적힌 글. 창이 없으면 null이다. */
+  question(): string | null {
+    return this.dialog()?.querySelector('p')?.textContent ?? null
+  }
+
+  /** 지우기 전에 묻는 창의 버튼을 누른다. */
+  answer(label: '지우기' | '취소') {
+    const buttons = [...(this.dialog()?.querySelectorAll('button') ?? [])]
+    const button = buttons.find(({ textContent }) => textContent === label)
+    if (!button) throw new Error(`[${label}] 버튼이 없습니다.`)
+    button.click()
+  }
+
+  dialog(): HTMLDialogElement | null {
+    return document.querySelector<HTMLDialogElement>('dialog[open]')
   }
 
   private sendClipboard(type: string, clipboardData: TestClipboard): TestClipboard {

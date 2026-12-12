@@ -1,5 +1,5 @@
 import { undoDepth } from '@tiptap/pm/history'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { TestClipboard, TestEditor } from './testEditor'
 
 let test: TestEditor
@@ -8,10 +8,7 @@ function open(...lines: string[]) {
   test = new TestEditor(...lines)
 }
 
-afterEach(() => {
-  test.destroy()
-  vi.restoreAllMocks()
-})
+afterEach(() => test.destroy())
 
 const withoutCursor = (line: string) => line.replaceAll('|', '')
 
@@ -756,24 +753,9 @@ describe('한글 조합 중에 붙이기', () => {
 })
 
 describe('끌어서 놓기', () => {
-  /** 선택한 글을 `text` 줄의 `offset`에 놓는다. `outside`를 주면 밖에서 끌어 온 글을 놓는다. */
-  function drop(text: string, offset: number, outside?: string, options: MouseEventInit = {}) {
-    const { view } = test.editor
-    const data = Object.assign(new TestClipboard(), { files: [] })
-    const send = (type: string) => {
-      const event = new MouseEvent(type, { bubbles: true, cancelable: true, ...options })
-      test.dom.dispatchEvent(Object.assign(event, { dataTransfer: data }))
-      return event
-    }
-    let pos = -1
-    view.state.doc.descendants((node, nodePos) => {
-      if (node.isTextblock && node.textContent === text) pos = nodePos + 1 + offset
-    })
-    vi.spyOn(view, 'posAtCoords').mockReturnValue({ pos, inside: -1, affinity: 0 })
-    if (outside === undefined) send('dragstart')
-    else data.setData('text/plain', outside)
-    expect(send('drop').defaultPrevented).toBe(true)
-    expect(view.dragging).toBeNull()
+  function drop(...args: Parameters<TestEditor['drop']>) {
+    expect(test.drop(...args).defaultPrevented).toBe(true)
+    expect(test.editor.view.dragging).toBeNull()
   }
 
   it('다 들어간 예문을 끌어 놓으면 예문이 옮겨지고 참조가 따라간다', () => {

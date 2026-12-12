@@ -39,9 +39,13 @@ export function createNumberedNodeView(className: 'example' | 'sub-example'): No
         showNumber(decorations)
         return true
       },
-      // 번호가 바뀐 것을 사용자가 글을 고친 것으로 읽지 않게 한다.
-      ignoreMutation: (mutation) =>
-        mutation.type !== 'selection' && !contentDOM.contains(mutation.target),
+      ignoreMutation: (mutation) => {
+        if (mutation.type === 'selection') return false
+        // 브라우저가 글을 지우면서 번호 요소까지 없앤 것이다. 편집기가 알아야 다시 그린다.
+        if (mutation.type === 'childList' && mutation.target === dom) return false
+        // 번호가 바뀐 것을 사용자가 글을 고친 것으로 읽지 않게 한다.
+        return !contentDOM.contains(mutation.target)
+      },
     }
   }
 }

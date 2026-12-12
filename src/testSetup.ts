@@ -14,3 +14,11 @@ for (const [name, value] of Object.entries(CHROME_ON_WINDOWS)) {
 // jsdom은 글의 화면 위치를 계산하지 못한다. 편집기가 커서를 따라 화면을 넘길 때 쓴다.
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList
 Range.prototype.getBoundingClientRect = () => new DOMRect()
+
+// jsdom에는 대화상자를 띄우고 닫는 기능이 없다. 열려 있는지만 흉내 낸다.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true
+}
+HTMLDialogElement.prototype.close = function () {
+  this.open = false
+}

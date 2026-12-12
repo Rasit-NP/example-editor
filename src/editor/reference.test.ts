@@ -101,6 +101,7 @@ describe('참조의 자동 갱신', () => {
   it('대상을 지우면 (??)가 되고, 실행 취소하면 돌아온다', () => {
     open('[(1가)] [(1나)]', '(1) ', '가. |', '나. 둘')
     test.press('Backspace')
+    test.answer('지우기')
     expect(test.lines()[0]).toBe('[(??)] [(1가)]')
     test.undo()
     expect(test.lines()[0]).toBe('[(1가)] [(1나)]')
