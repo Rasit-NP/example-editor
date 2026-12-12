@@ -99,6 +99,21 @@ export class TestEditor {
     }
   }
 
+  /** 커서가 있는 빈 자리에 글을 조합하는 중이라 화면만 바뀐 상태를 만든다. */
+  compose(text: string): { end: () => void } {
+    const { view } = this.editor
+    view.focus()
+    view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    const { node } = view.domAtPos(view.state.selection.from)
+    const textNode = document.createTextNode(text)
+    ;(node as Element).replaceChildren(textNode)
+    document.getSelection()?.collapse(textNode, text.length)
+    view.dom.dispatchEvent(new CompositionEvent('compositionupdate', { bubbles: true, data: text }))
+    return {
+      end: () => view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })),
+    }
+  }
+
   undo() {
     this.editor.commands.undo()
   }

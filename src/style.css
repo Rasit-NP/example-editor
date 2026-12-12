@@ -85,6 +85,9 @@ body {
 
 #editor .example-marker,
 #editor .sub-example-marker {
+  /* 글이 여러 줄이어도 번호가 있는 곳만 끄는 손잡이가 되게 한다. */
+  align-self: flex-start;
+  cursor: grab;
   user-select: none;
 }
 
@@ -96,4 +99,20 @@ body {
 
 #editor .ProseMirror-selectednode {
   outline: 2px solid #8ab4f8;
+}
+
+/* 끌고 있는 예문이나 하위 예문이 놓일 자리. 도구 모음보다는 아래에 둔다. */
+.drop-line {
+  position: fixed;
+  z-index: 0;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: #1a73e8;
+  pointer-events: none;
+}
+
+.dragging-example,
+.dragging-example * {
+  cursor: grabbing !important;
 }
