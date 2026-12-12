@@ -21,7 +21,7 @@ interface PlaceInExample {
   blockIndex: number
 }
 
-function findPlaceInExample($pos: ResolvedPos): PlaceInExample | null {
+export function findPlaceInExample($pos: ResolvedPos): PlaceInExample | null {
   // 예문은 문서 바로 아래에, 본문과 하위 예문은 예문 바로 아래에만 있다.
   if ($pos.depth < 2 || $pos.node(1).type.name !== 'example') return null
   return {
@@ -34,16 +34,16 @@ function findPlaceInExample($pos: ResolvedPos): PlaceInExample | null {
 }
 
 /** 선택 영역의 어느 한쪽이라도 예문에 걸쳐 있는지 본다. */
-function touchesExample({ $from, $to }: Selection): boolean {
+export function touchesExample({ $from, $to }: Selection): boolean {
   return findPlaceInExample($from) !== null || findPlaceInExample($to) !== null
 }
 
 
-function isExample(node: ProseMirrorNode | null | undefined): boolean {
+export function isExample(node: ProseMirrorNode | null | undefined): boolean {
   return node?.type.name === 'example'
 }
 
-function isSubExample(node: ProseMirrorNode): boolean {
+export function isSubExample(node: ProseMirrorNode): boolean {
   return node.type.name === 'subExample'
 }
 
@@ -52,7 +52,7 @@ function isEmptyParagraph(node: ProseMirrorNode | null | undefined): boolean {
 }
 
 /** 바로 전에 입력한 글과 따로 실행 취소되게 한다. */
-function startAction(state: EditorState): Transaction {
+export function startAction(state: EditorState): Transaction {
   return closeHistory(state.tr)
 }
 

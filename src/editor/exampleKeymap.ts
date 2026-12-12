@@ -16,6 +16,12 @@ import {
   turnSubExampleIntoText,
   turnTextIntoSubExample,
 } from './exampleCommands'
+import {
+  moveExampleDown,
+  moveExampleUp,
+  moveSubExampleDown,
+  moveSubExampleUp,
+} from './exampleMove'
 
 const KEYS: Record<string, Command> = {
   'Mod-Enter': insertExample,
@@ -30,6 +36,10 @@ const KEYS: Record<string, Command> = {
   'Mod-Delete': deleteBeforeExample,
   ArrowUp: moveAboveFirstExample,
   ArrowDown: moveBelowLastExample,
+  'Alt-ArrowUp': moveSubExampleUp,
+  'Alt-ArrowDown': moveSubExampleDown,
+  'Alt-Shift-ArrowUp': moveExampleUp,
+  'Alt-Shift-ArrowDown': moveExampleDown,
 }
 
 export function runCommand(view: EditorView, command: Command): boolean {

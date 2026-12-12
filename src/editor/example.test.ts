@@ -434,29 +434,13 @@ describe('실행 취소', () => {
 })
 
 describe('한글 조합 중의 키', () => {
-  /** 글을 조합하는 중에 화면만 바뀐 상태를 만든다. */
-  function compose(text: string) {
-    const { view } = test.editor
-    view.focus()
-    view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
-    const { node } = view.domAtPos(view.state.selection.from)
-    const textNode = document.createTextNode(text)
-    ;(node as Element).replaceChildren(textNode)
-    document.getSelection()?.collapse(textNode, text.length)
-    view.dom.dispatchEvent(new CompositionEvent('compositionupdate', { bubbles: true, data: text }))
-  }
-
-  function endCompose() {
-    test.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
-  }
-
   it.each(['Process', 'Enter'])('조합 중에 온 Enter(%s)는 넘기고 조합이 끝난 뒤 한 번만 나눈다', (key) => {
     open('(1) 가. |')
-    compose('밥')
+    const composition = test.compose('밥')
     test.press(key, { keyCode: 229, isComposing: true })
     expect(test.ids()).toHaveLength(2)
 
-    endCompose()
+    composition.end()
     test.press('Enter')
     expect(test.lines()).toEqual(['(1) 가. 밥', '나. |'])
     expectSoundDocument()
@@ -464,13 +448,13 @@ describe('한글 조합 중의 키', () => {
 
   it.each(['Process', 'Tab'])('조합 중에 온 Tab(%s)은 넘기고 조합이 끝난 뒤 한 번만 바꾼다', (key) => {
     open('(1) |')
-    compose('밥')
+    const composition = test.compose('밥')
     const handled = test.press(key, { isComposing: true })
     // 입력기가 가져가지 않은 Tab은 초점을 옮기지 못하게 막아야 한다.
     expect(handled).toBe(key === 'Tab')
     expect(test.dom.querySelector('.sub-example')).toBeNull()
 
-    endCompose()
+    composition.end()
     expect(test.press('Tab')).toBe(true)
     expect(test.lines()).toEqual(['(1) 가. 밥|'])
     expectSoundDocument()
