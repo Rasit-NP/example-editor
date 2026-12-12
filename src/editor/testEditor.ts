@@ -3,6 +3,7 @@ import { closeHistory } from '@tiptap/pm/history'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
 import { createEditor } from './createEditor'
+import { getNumbering } from './exampleNumbering'
 
 const KEY_CODES: Record<string, number> = {
   Enter: 13,
@@ -11,6 +12,8 @@ const KEY_CODES: Record<string, number> = {
   Delete: 46,
   ArrowUp: 38,
   ArrowDown: 40,
+  ArrowRight: 39,
+  Escape: 27,
   Process: 229,
 }
 
@@ -26,6 +29,7 @@ const KEY_CODES: Record<string, number> = {
  * 가. 글이 빈 예문의 하위 예문
  * ```
  * `|`는 커서다. 두 번 쓰면 그 사이를 선택한 것이다. `/`는 줄바꿈이다.
+ * `[(1가)]`는 화면에 `(1가)`로 보이는 참조다. 없는 번호를 쓰면 오류 참조가 된다.
  */
 export class TestEditor {
   readonly element = document.createElement('div')
@@ -46,7 +50,7 @@ export class TestEditor {
     return this.editor.view.dom
   }
 
-  /** 문서 구조와 커서는 문서에서, 번호와 기호는 화면에서 읽는다. */
+  /** 문서 구조와 커서는 문서에서, 번호와 기호와 참조의 글자는 화면에서 읽는다. */
   lines(): string[] {
     const { doc } = this.editor.state
     const result: string[] = []
@@ -138,11 +142,17 @@ export class TestEditor {
       { errorOnInvalidContent: true },
     )
 
+    const { tr } = this.editor.state
+    const idByText = new Map(
+      [...getNumbering(this.editor.state)].map(([id, { referenceText }]) => [referenceText, id]),
+    )
     const marks: number[] = []
     this.editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'reference') {
+        tr.setNodeAttribute(pos, 'targetId', idByText.get(node.attrs.targetId) ?? 'missing')
+      }
       for (const { index } of (node.text ?? '').matchAll(/\|/g)) marks.push(pos + index)
     })
-    const { tr } = this.editor.state
     for (const pos of [...marks].reverse()) tr.delete(pos, pos + 1)
     const [anchor = 1, head = anchor + 1] = marks
     tr.setSelection(TextSelection.create(tr.doc, anchor, head - 1))
@@ -162,6 +172,10 @@ export class TestEditor {
     for (let offset = 0; offset <= block.content.size; offset++) {
       if (pos + 1 + offset === from) text += '|'
       if (from !== to && pos + 1 + offset === to) text += '|'
+      if (block.nodeAt(offset)?.type.name === 'reference') {
+        text += `[${this.editor.view.nodeDOM(pos + 1 + offset)?.textContent}]`
+        continue
+      }
       text += block.textBetween(offset, Math.min(offset + 1, block.content.size), '', '/')
     }
     return text
@@ -170,7 +184,12 @@ export class TestEditor {
 
 function parseText(text: string): JSONContent[] {
   return text
-    .split(/(\/)/)
+    .split(/(\/|\[[^\]]*\])/)
     .filter((part) => part !== '')
-    .map((part) => (part === '/' ? { type: 'hardBreak' } : { type: 'text', text: part }))
+    .map((part) => {
+      if (part === '/') return { type: 'hardBreak' }
+      // 문서를 불러온 다음에 번호를 대상의 id로 바꾼다.
+      if (part.startsWith('[')) return { type: 'reference', attrs: { targetId: part.slice(1, -1) } }
+      return { type: 'text', text: part }
+    })
 }

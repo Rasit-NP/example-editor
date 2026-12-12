@@ -97,6 +97,19 @@ body {
   min-width: 0;
 }
 
+#editor .reference {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: #e3edfb;
+  white-space: nowrap;
+  cursor: default;
+}
+
+#editor .reference.broken {
+  background: #fde4e1;
+  color: #c5221f;
+}
+
 #editor .ProseMirror-selectednode {
   outline: 2px solid #8ab4f8;
 }
@@ -115,4 +128,99 @@ body {
 .dragging-example,
 .dragging-example * {
   cursor: grabbing !important;
+}
+
+/* 참조 목록. 화면 안의 자리와 높이는 `referencePopup.ts`에서 정한다. */
+.reference-popup {
+  position: fixed;
+  z-index: 2;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 440px;
+  max-width: calc(100vw - 16px);
+  border: 1px solid #bbb;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
+  font-size: 14px;
+}
+
+.reference-popup [hidden] {
+  display: none;
+}
+
+.reference-popup input {
+  flex: none;
+  margin: 8px;
+  padding: 4px 8px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+}
+
+.reference-popup input:focus {
+  border-color: #1a73e8;
+  outline: none;
+}
+
+.reference-popup ul {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.reference-popup p {
+  margin: 0;
+  padding: 4px 16px 12px;
+  color: #666;
+}
+
+.reference-option {
+  display: flex;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 2px 16px;
+  /* 예문이 많아도 목록이 바로 열리게, 보이는 줄만 그린다. 높이가 정해져 있어 자리는 그대로다. */
+  content-visibility: auto;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.reference-option.sub {
+  padding-left: 40px;
+}
+
+.reference-option:hover {
+  background: #f0f0f0;
+}
+
+.reference-option[aria-selected='true'] {
+  background: #d2e3fc;
+}
+
+.reference-option-number {
+  flex: none;
+  min-width: 2.25em;
+}
+
+.reference-option.sub .reference-option-number {
+  min-width: 1.25em;
+}
+
+.reference-option-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reference-option-text.empty,
+.reference-option-full {
+  color: #666;
 }
