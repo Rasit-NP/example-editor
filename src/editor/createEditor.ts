@@ -6,6 +6,7 @@ import { Text } from '@tiptap/extension-text'
 import { Underline } from '@tiptap/extension-underline'
 import { UndoRedo } from '@tiptap/extensions'
 import { ExampleIds } from './exampleIds'
+import { ExampleKeymap } from './exampleKeymap'
 import { Example, ExampleLineBreak, ExampleText, SubExample } from './exampleNodes'
 import { ExampleNumbering } from './exampleNumbering'
 
@@ -26,6 +27,7 @@ export function createEditor(element: HTMLElement): Editor {
       ExampleLineBreak,
       ExampleIds,
       ExampleNumbering,
+      ExampleKeymap,
     ],
     // `**글자**`를 굵게로 바꾸는 식의 마크다운 자동 변환을 끈다.
     // 한국어학 논문에서 `*`는 비문 표시이므로 입력한 그대로 남아야 한다.

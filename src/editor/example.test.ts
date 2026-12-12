@@ -1,0 +1,478 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getNumbering } from './exampleNumbering'
+import { TestEditor } from './testEditor'
+
+const CTRL = { ctrlKey: true }
+const SHIFT = { shiftKey: true }
+
+let test: TestEditor
+
+function open(...lines: string[]) {
+  test = new TestEditor(...lines)
+}
+
+/** 모든 id가 있고 서로 다르며, 문서 구조가 올바른지 확인한다. */
+function expectSoundDocument() {
+  const ids = test.ids()
+  expect(ids.every((id) => typeof id === 'string' && id !== '')).toBe(true)
+  expect(new Set(ids).size).toBe(ids.length)
+  expect(() => test.editor.state.doc.check()).not.toThrow()
+}
+
+/** 동작한 결과와, 한 번의 실행 취소와 다시 실행으로 오간 결과를 함께 확인한다. */
+function expectAction(action: () => void, ...after: string[]) {
+  const before = test.lines()
+  const idsBefore = test.ids()
+
+  action()
+  expect(test.lines()).toEqual(after)
+  expectSoundDocument()
+  const idsAfter = test.ids()
+
+  test.undo()
+  expect(test.lines()).toEqual(before)
+  expect(test.ids()).toEqual(idsBefore)
+
+  test.redo()
+  // 다시 실행한 뒤의 커서 자리는 편집기의 기본 동작에 맡긴다.
+  expect(test.lines().map(withoutCursor)).toEqual(after.map(withoutCursor))
+  expect(test.ids()).toEqual(idsAfter)
+}
+
+function withoutCursor(line: string) {
+  return line.replaceAll('|', '')
+}
+
+afterEach(() => {
+  test.destroy()
+  vi.restoreAllMocks()
+})
+
+describe('새 예문 (Ctrl+Enter)', () => {
+  it('빈 문단을 예문으로 바꾼다', () => {
+    open('|')
+    expectAction(() => test.press('Enter', CTRL), '(1) |')
+  })
+
+  it('글이 있는 문단은 나누지 않고 그 아래에 넣는다', () => {
+    open('앞|뒤', '다음 문단')
+    expectAction(() => test.press('Enter', CTRL), '앞뒤', '(1) |', '다음 문단')
+  })
+
+  it('예문 사이에 넣으면 뒤의 번호를 다시 매긴다', () => {
+    open('(1) 하나|', '(2) 둘', '가. 둘째')
+    expectAction(() => test.press('Enter', CTRL), '(1) 하나', '(2) |', '(3) 둘', '가. 둘째')
+  })
+
+  it('하위 예문에서 누르면 예문 전체의 아래에 넣는다', () => {
+    open('(1) 가. 하|나', '나. 둘', '문단')
+    expectAction(() => test.press('Enter', CTRL), '(1) 가. 하나', '나. 둘', '(2) |', '문단')
+  })
+
+  it('선택한 글을 지우지 않는다', () => {
+    open('앞|가운데|뒤')
+    expectAction(() => test.press('Enter', CTRL), '앞가운데뒤', '(1) |')
+  })
+})
+
+describe('하위 예문 만들기 (Tab, Shift+Tab)', () => {
+  it('Tab은 본문을 첫 하위 예문으로 바꾸고 커서 자리를 지킨다', () => {
+    open('(1) 철수가| 먹었다/정말')
+    expectAction(() => test.press('Tab'), '(1) 가. 철수가| 먹었다/정말')
+  })
+
+  it('Tab과 Shift+Tab을 거쳐도 서식이 남는다', () => {
+    open('(1) |철수|가')
+    test.editor.commands.toggleBold()
+    test.editor.commands.toggleUnderline()
+    const html = '<strong><u>철수</u></strong>가'
+    expect(test.editor.getHTML()).toContain(html)
+
+    test.press('Tab')
+    expect(test.lines()).toEqual(['(1) 가. |철수|가'])
+    expect(test.editor.getHTML()).toContain(html)
+
+    test.press('Tab', SHIFT)
+    expect(test.lines()).toEqual(['(1) |철수|가'])
+    expect(test.editor.getHTML()).toContain(html)
+  })
+
+  it('Shift+Tab은 하나뿐인 하위 예문을 본문으로 되돌린다', () => {
+    open('(1) 가. 하|나')
+    expectAction(() => test.press('Tab', SHIFT), '(1) 하|나')
+  })
+
+  it.each([
+    ['하위 예문에서 Tab', ['(1) 가. 하|나'], {}],
+    ['하위 예문이 있는 예문의 본문에서 Tab', ['(1) 본|문', '가. 하나'], {}],
+    ['본문이 있는 예문의 하위 예문에서 Shift+Tab', ['(1) 본문', '가. 하|나'], SHIFT],
+    ['하위 예문이 둘일 때 Shift+Tab', ['(1) 가. 하|나', '나. 둘'], SHIFT],
+    ['본문에서 Shift+Tab', ['(1) 본|문'], SHIFT],
+    ['여러 하위 예문을 선택하고 Tab', ['(1) 가. 하|나', '나. 둘|'], {}],
+    ['예문과 문단에 걸쳐 선택하고 Tab', ['(1) 하|나', '문|단'], {}],
+  ])('%s은 초점만 붙잡고 문서를 바꾸지 않는다', (_name, lines, options) => {
+    open(...lines)
+    expect(test.press('Tab', options)).toBe(true)
+    expect(test.lines()).toEqual(lines)
+  })
+
+  it('일반 문단의 Tab은 건드리지 않는다', () => {
+    open('문|단', '(1) 하나')
+    expect(test.press('Tab')).toBe(false)
+    expect(test.press('Tab', SHIFT)).toBe(false)
+  })
+})
+
+describe('이어서 쓰기 (Enter)', () => {
+  it('하위 예문의 끝에서는 다음 하위 예문을 만들고 뒤의 기호를 다시 매긴다', () => {
+    open('(1) 가. 하나|', '나. 둘')
+    expectAction(() => test.press('Enter'), '(1) 가. 하나', '나. |', '다. 둘')
+  })
+
+  it('하위 예문의 중간에서는 뒤쪽 글이 새 하위 예문으로 간다', () => {
+    open('(1) 본문', '가. 앞|뒤')
+    const [exampleId, subExampleId] = test.ids()
+    expectAction(() => test.press('Enter'), '(1) 본문', '가. 앞', '나. |뒤')
+    expect(test.ids().slice(0, 2)).toEqual([exampleId, subExampleId])
+  })
+
+  it('하위 예문의 맨 앞에서는 글이 원래 id를 지킨다', () => {
+    open('(1) 가. |하나')
+    const id = test.ids()[1]
+    expectAction(() => test.press('Enter'), '(1) 가. ', '나. |하나')
+    expect(test.ids()[2]).toBe(id)
+  })
+
+  it('거듭 눌러 나눈 하위 예문의 id가 모두 다르다', () => {
+    open('(1) 가. 일|이삼')
+    test.press('Enter')
+    test.editor.commands.setTextSelection(test.editor.state.selection.from + 1)
+    test.press('Enter')
+    expect(test.lines()).toEqual(['(1) 가. 일', '나. 이', '다. |삼'])
+    expectSoundDocument()
+  })
+
+  it('선택한 글을 지우고 나눈다', () => {
+    open('(1) 가. 앞|가운데|뒤')
+    expectAction(() => test.press('Enter'), '(1) 가. 앞', '나. |뒤')
+  })
+
+  it('여러 하위 예문에 걸쳐 선택하면 선택한 글만 지우고 나눈다', () => {
+    open('(1) 가. 앞|하나', '나. 둘', '다. 셋|뒤', '라. 넷')
+    expectAction(() => test.press('Enter'), '(1) 가. 앞', '나. |뒤', '다. 넷')
+  })
+
+  it('빈 하위 예문에서는 그것을 지우고 예문 아래로 나온다', () => {
+    open('(1) 가. 하나', '나. |', '(2) 다음')
+    expectAction(() => test.press('Enter'), '(1) 가. 하나', '|', '(2) 다음')
+  })
+
+  it('가운데의 빈 하위 예문에서도 예문을 나누지 않고 아래로 나온다', () => {
+    open('(1) 가. 하나', '나. |', '다. 셋')
+    expectAction(() => test.press('Enter'), '(1) 가. 하나', '나. 셋', '|')
+  })
+
+  it('하나뿐인 빈 하위 예문에서는 빈 본문을 남기고 나온다', () => {
+    open('(1) 가. |')
+    expectAction(() => test.press('Enter'), '(1) ', '|')
+  })
+
+  it('하위 예문이 없는 예문에서는 글을 나누지 않고 아래로 나온다', () => {
+    open('(1) 하|나', '문단')
+    expectAction(() => test.press('Enter'), '(1) 하나', '|', '문단')
+  })
+
+  it('바로 아래에 빈 문단이 있으면 새로 만들지 않고 그리로 간다', () => {
+    open('(1) 하나|', '', '문단')
+    test.press('Enter')
+    expect(test.lines()).toEqual(['(1) 하나', '|', '문단'])
+  })
+
+  it('본문과 하위 예문이 있으면 본문에서 첫 하위 예문 앞에 새로 만든다', () => {
+    open('(1) 본문|', '가. 하나')
+    expectAction(() => test.press('Enter'), '(1) 본문', '가. |', '나. 하나')
+  })
+
+  it('서식을 이어 간다', () => {
+    open('(1) 가. |하나|')
+    test.editor.commands.toggleBold()
+    test.editor.commands.setTextSelection(test.editor.state.selection.to)
+    test.press('Enter')
+    test.type('둘')
+    expect(test.editor.getHTML()).toContain('<strong>둘</strong>')
+  })
+
+  it('일반 문단의 Enter는 문단을 나눈다', () => {
+    open('앞|뒤', '(1) 하나')
+    expectAction(() => test.press('Enter'), '앞', '|뒤', '(1) 하나')
+  })
+})
+
+describe('지우기 (Backspace, Delete)', () => {
+  it.each([
+    ['가운데', ['(1) 가. 하나', '나. |', '다. 셋'], ['(1) 가. 하나|', '나. 셋']],
+    ['본문 바로 뒤', ['(1) 본문', '가. |', '나. 둘'], ['(1) 본문|', '가. 둘']],
+    ['맨 앞', ['문단', '(1) 가. |', '나. 둘'], ['문단|', '(1) 가. 둘']],
+    ['문서의 맨 앞', ['(1) 가. |', '나. 둘'], ['(1) 가. |둘']],
+    ['하나뿐인', ['(1) 가. |', '문단'], ['(1) |', '문단']],
+  ])('%s 빈 하위 예문을 지우고 커서를 앞쪽 글의 끝으로 옮긴다', (_name, before, after) => {
+    open(...before)
+    expectAction(() => test.press('Backspace'), ...after)
+  })
+
+  it('하위 예문이 없는 빈 예문은 일반 문단으로 바꾼다', () => {
+    open('(1) 하나', '(2) |', '(3) 셋')
+    expectAction(() => test.press('Backspace'), '(1) 하나', '|', '(2) 셋')
+  })
+
+  it('하위 예문이 있는 예문의 빈 본문은 본문만 지운다', () => {
+    open('문단', '(1) |', '가. 하나')
+    expectAction(() => test.press('Backspace'), '문단', '(1) 가. |하나')
+  })
+
+  it('글이 있는 하위 예문의 맨 앞에서는 앞쪽 글과 합친다', () => {
+    open('(1) 본문', '가. 하나', '나. |둘/셋', '다. 넷')
+    expectAction(() => test.press('Backspace'), '(1) 본문', '가. 하나|둘/셋', '나. 넷')
+  })
+
+  it('예문 아래 문단의 맨 앞에서는 예문의 끝과 합친다', () => {
+    open('(1) 본문', '가. 하나/', '|문단')
+    expectAction(() => test.press('Backspace'), '(1) 본문', '가. 하나/|문단')
+  })
+
+  it('예문 앞의 빈 문단을 지운다', () => {
+    open('문단', '', '(1) |하나')
+    expectAction(() => test.press('Backspace'), '문단', '(1) |하나')
+  })
+
+  it.each([
+    ['앞이 문단인 예문', ['문단', '(1) |하/나']],
+    ['앞이 예문인 예문', ['(1) 하나', '(2) |둘']],
+    ['앞이 예문인 첫 하위 예문', ['(1) 가. 하나', '(2) 가. |둘', '나. 셋']],
+    ['문서의 맨 앞에 있는 예문', ['(1) |하나']],
+  ])('%s의 맨 앞에서는 거듭 눌러도 그대로 둔다', (_name, lines) => {
+    open(...lines)
+    for (const options of [{}, CTRL, SHIFT]) {
+      test.press('Backspace', options)
+      test.press('Backspace', options)
+      expect(test.lines()).toEqual(lines)
+    }
+  })
+
+  it.each([
+    ['앞이 문단일 때', ['문단|', '(1) 하나']],
+    ['앞이 본문일 때', ['(1) 하나|', '(2) 둘']],
+    ['앞이 하위 예문일 때', ['(1) 가. 하나|', '(2) 가. 둘', '나. 셋']],
+  ])('뒤에 예문이 오면 Delete를 거듭 눌러도 그대로 둔다: %s', (_name, lines) => {
+    open(...lines)
+    test.press('Delete')
+    test.press('Delete')
+    expect(test.lines()).toEqual(lines)
+  })
+
+  it('예문 앞의 빈 문단에서 Delete를 누르면 그 문단을 지운다', () => {
+    open('문단', '|', '(1) 하나')
+    expectAction(() => test.press('Delete'), '문단', '(1) |하나')
+  })
+
+  it('예문 안과 예문 뒤의 문단은 Delete로 합친다', () => {
+    open('(1) 본문|', '가. 하나', '문단')
+    test.press('Delete')
+    expect(test.lines()).toEqual(['(1) 본문|하나', '문단'])
+    test.editor.commands.setTextSelection(7)
+    test.press('Delete')
+    expect(test.lines()).toEqual(['(1) 본문하나|문단'])
+    expectSoundDocument()
+  })
+
+  it('예문과 문단에 걸쳐 선택해 지워도 선택하지 않은 글은 남는다', () => {
+    open('앞|문단', '(1) 본문', '가. 하나|둘/셋', '나. 넷')
+    test.press('Backspace')
+    expect(test.editor.getText({ blockSeparator: '' }).replace('\n', '/')).toBe('앞둘/셋넷')
+    expectSoundDocument()
+  })
+
+  it('전체를 선택해 지우면 올바른 빈 문서가 남는다', () => {
+    open('(1) 본문', '가. 하나', '나. 둘')
+    test.press('a', CTRL)
+    test.press('Backspace')
+    expect(test.editor.getText({ blockSeparator: '' })).toBe('')
+    expectSoundDocument()
+  })
+})
+
+describe('줄바꿈 (Shift+Enter)', () => {
+  it.each([
+    ['본문', ['(1) 앞|뒤'], ['(1) 앞/|뒤']],
+    ['하위 예문', ['(1) 가. 하나|', '나. 둘'], ['(1) 가. 하나/|', '나. 둘']],
+  ])('%s 안에서 줄을 바꾼다', (_name, before, after) => {
+    open(...before)
+    expectAction(() => test.press('Enter', SHIFT), ...after)
+    expect(test.dom.querySelector('br')).not.toBeNull()
+  })
+
+  it('일반 문단에서는 아무것도 하지 않는다', () => {
+    open('앞|뒤')
+    test.press('Enter', SHIFT)
+    expect(test.lines()).toEqual(['앞|뒤'])
+  })
+
+  it('일반 문단에 줄바꿈을 붙여 넣어도 예문이 생기지 않는다', () => {
+    open('|')
+    test.editor.view.pasteHTML('<p>하나<br>둘</p>', new Event('paste') as ClipboardEvent)
+    expect(test.lines()).toEqual(['하나 둘|'])
+  })
+})
+
+describe('문서의 처음과 끝', () => {
+  function atEdgeLine() {
+    // jsdom은 글의 위치를 계산하지 못하므로 커서가 첫 줄이나 끝 줄에 있다고 정한다.
+    vi.spyOn(test.editor.view, 'endOfTextblock').mockReturnValue(true)
+  }
+
+  it('맨 앞 예문에서 ↑를 누르면 그 위에 문단을 만든다', () => {
+    open('(1) 하|나', '가. 둘')
+    atEdgeLine()
+    expectAction(() => test.press('ArrowUp'), '|', '(1) 하나', '가. 둘')
+  })
+
+  it('맨 끝 예문에서 ↓를 누르면 그 아래에 문단을 만든다', () => {
+    open('(1) 하나', '가. 둘|')
+    atEdgeLine()
+    expectAction(() => test.press('ArrowDown'), '(1) 하나', '가. 둘', '|')
+  })
+
+  it.each([
+    ['앞에 문단이 있으면', ['문단', '(1) 하|나', '문단']],
+    ['예문의 가운데에서는', ['(1) 본문', '가. 하|나', '나. 둘']],
+  ])('%s 문단을 만들지 않는다', (_name, lines) => {
+    open(...lines)
+    atEdgeLine()
+    test.press('ArrowUp')
+    test.press('ArrowDown')
+    expect(test.lines()).toHaveLength(lines.length)
+  })
+
+  it.each([
+    ['위', 5, ['|', '(1) 하나']],
+    ['아래', 200, ['(1) 하나', '|']],
+  ])('예문 %s의 빈 곳을 누르면 문단을 만든다', (_name, clientY, after) => {
+    open('(1) 하나|')
+    vi.spyOn(test.dom.firstElementChild!, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 50, 100, 50),
+    )
+    test.dom.dispatchEvent(new MouseEvent('click', { clientY, bubbles: true }))
+    expect(test.lines()).toEqual(after)
+  })
+})
+
+describe('편집기의 기본 단축키', () => {
+  it('문단으로 바꾸는 단축키가 예문의 구조를 바꾸지 않는다', () => {
+    const lines = ['(1) 본문', '가. 하|나', '나. 둘']
+    open(...lines)
+    test.press('0', { ctrlKey: true, altKey: true })
+    expect(test.lines()).toEqual(lines)
+  })
+})
+
+describe('번호 표시', () => {
+  it('번호와 기호를 문서 내용과 속성에 넣지 않는다', () => {
+    open('(1) 본문', '가. 하나|')
+    expect(test.editor.state.doc.textContent).toBe('본문하나')
+    test.editor.state.doc.descendants((node) => {
+      expect(Object.keys(node.attrs).filter((name) => name !== 'id')).toEqual([])
+    })
+    expect(test.editor.getHTML()).not.toContain('(1)')
+  })
+
+  it('번호와 기호는 편집할 수 없는 요소다', () => {
+    open('(1) 본문', '가. 하나|')
+    const markers = [...test.dom.querySelectorAll('.example-marker, .sub-example-marker')]
+    expect(markers.map((marker) => marker.textContent)).toEqual(['(1)', '가.'])
+    expect(markers.every((marker) => marker.getAttribute('contenteditable') === 'false')).toBe(true)
+  })
+
+  it('계산 결과를 편집기 상태에서 id로 찾는다', () => {
+    open('(1) 하나', '(2) 본문', '가. 둘|')
+    const [, , subExampleId = ''] = test.ids()
+    expect(getNumbering(test.editor.state).get(subExampleId)?.referenceText).toBe('(2가)')
+  })
+
+  it('id가 겹치는 내용이 들어오면 새 id를 발급한다', () => {
+    open('(1) 본문', '가. 하나', '|')
+    const example = test.editor.state.doc.firstChild!
+    test.editor.view.dispatch(test.editor.state.tr.insert(0, example))
+    expect(test.lines()).toEqual(['(1) 본문', '가. 하나', '(2) 본문', '가. 하나', '|'])
+    expectSoundDocument()
+  })
+})
+
+describe('실행 취소', () => {
+  it('빠르게 이어서 한 동작도 하나씩 되돌린다', () => {
+    open('|')
+    const steps = [test.lines()]
+    const run = (action: () => void) => {
+      action()
+      steps.push(test.lines())
+    }
+    run(() => test.press('Enter', CTRL))
+    run(() => test.press('Tab'))
+    test.type('하나')
+    steps.push(test.lines())
+    run(() => test.press('Enter'))
+    run(() => test.press('Enter'))
+    run(() => test.press('Enter', CTRL))
+
+    expect(test.lines()).toEqual(['(1) 가. 하나', '(2) |'])
+    // '하나'를 입력한 것은 바로 앞의 Tab과 함께 되돌아간다.
+    for (const expected of [steps[5], steps[4], steps[3], steps[1], steps[0]]) {
+      test.undo()
+      expect(test.lines()).toEqual(expected)
+      expectSoundDocument()
+    }
+  })
+})
+
+describe('한글 조합 중의 키', () => {
+  /** 글을 조합하는 중에 화면만 바뀐 상태를 만든다. */
+  function compose(text: string) {
+    const { view } = test.editor
+    view.focus()
+    view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    const { node } = view.domAtPos(view.state.selection.from)
+    const textNode = document.createTextNode(text)
+    ;(node as Element).replaceChildren(textNode)
+    document.getSelection()?.collapse(textNode, text.length)
+    view.dom.dispatchEvent(new CompositionEvent('compositionupdate', { bubbles: true, data: text }))
+  }
+
+  function endCompose() {
+    test.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+  }
+
+  it.each(['Process', 'Enter'])('조합 중에 온 Enter(%s)는 넘기고 조합이 끝난 뒤 한 번만 나눈다', (key) => {
+    open('(1) 가. |')
+    compose('밥')
+    test.press(key, { keyCode: 229, isComposing: true })
+    expect(test.ids()).toHaveLength(2)
+
+    endCompose()
+    test.press('Enter')
+    expect(test.lines()).toEqual(['(1) 가. 밥', '나. |'])
+    expectSoundDocument()
+  })
+
+  it.each(['Process', 'Tab'])('조합 중에 온 Tab(%s)은 넘기고 조합이 끝난 뒤 한 번만 바꾼다', (key) => {
+    open('(1) |')
+    compose('밥')
+    const handled = test.press(key, { isComposing: true })
+    // 입력기가 가져가지 않은 Tab은 초점을 옮기지 못하게 막아야 한다.
+    expect(handled).toBe(key === 'Tab')
+    expect(test.dom.querySelector('.sub-example')).toBeNull()
+
+    endCompose()
+    expect(test.press('Tab')).toBe(true)
+    expect(test.lines()).toEqual(['(1) 가. 밥|'])
+    expectSoundDocument()
+  })
+})
