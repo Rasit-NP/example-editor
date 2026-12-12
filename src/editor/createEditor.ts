@@ -9,6 +9,7 @@ import { ExampleIds } from './exampleIds'
 import { ExampleKeymap } from './exampleKeymap'
 import { Example, ExampleLineBreak, ExampleText, SubExample } from './exampleNodes'
 import { ExampleNumbering } from './exampleNumbering'
+import { Reference } from './reference'
 
 /** 주어진 요소 안에 빈 문서로 시작하는 편집기를 만든다. */
 export function createEditor(element: HTMLElement): Editor {
@@ -25,6 +26,7 @@ export function createEditor(element: HTMLElement): Editor {
       ExampleText,
       SubExample,
       ExampleLineBreak,
+      Reference,
       ExampleIds,
       ExampleNumbering,
       ExampleKeymap,
