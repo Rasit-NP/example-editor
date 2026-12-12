@@ -114,6 +114,13 @@ body {
   outline: 2px solid #8ab4f8;
 }
 
+/* 번호나 기호를 눌러 통째로 선택한 예문이나 하위 예문 */
+#editor .selected {
+  border-radius: 2px;
+  outline: 2px solid #8ab4f8;
+  background: #eaf1fd;
+}
+
 /* 끌고 있는 예문이나 하위 예문이 놓일 자리. 도구 모음보다는 아래에 둔다. */
 .drop-line {
   position: fixed;

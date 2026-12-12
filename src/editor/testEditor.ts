@@ -4,6 +4,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
 import { createEditor } from './createEditor'
 import { getNumbering } from './exampleNumbering'
+import { ExampleSelection } from './exampleSelection'
 
 const KEY_CODES: Record<string, number> = {
   Enter: 13,
@@ -12,9 +13,33 @@ const KEY_CODES: Record<string, number> = {
   Delete: 46,
   ArrowUp: 38,
   ArrowDown: 40,
+  ArrowLeft: 37,
   ArrowRight: 39,
+  Home: 36,
+  End: 35,
   Escape: 27,
   Process: 229,
+}
+
+/** jsdom에 없는 클립보드. 브라우저처럼 형식마다 글을 하나씩 담는다. */
+export class TestClipboard {
+  private readonly contents = new Map<string, string>()
+
+  constructor(contents: Record<string, string> = {}) {
+    for (const [type, text] of Object.entries(contents)) this.setData(type, text)
+  }
+
+  clearData() {
+    this.contents.clear()
+  }
+
+  setData(type: string, text: string) {
+    this.contents.set(type, text)
+  }
+
+  getData(type: string): string {
+    return this.contents.get(type) ?? ''
+  }
 }
 
 /**
@@ -93,6 +118,8 @@ export class TestEditor {
   type(text: string) {
     for (const char of text) {
       const { view } = this.editor
+      const keypress = new KeyboardEvent('keypress', { key: char, charCode: char.charCodeAt(0) })
+      if (view.someProp('handleKeyPress', (handle) => handle(view, keypress))) continue
       const { from, to } = view.state.selection
       const insert = () => view.state.tr.insertText(char, from, to)
       const handled = view.someProp('handleTextInput', (handle) =>
@@ -115,6 +142,66 @@ export class TestEditor {
     return {
       end: () => view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })),
     }
+  }
+
+  /** 번호나 기호를 누르고 떼어서 예문이나 하위 예문을 통째로 선택한다. */
+  click(text: string, nth = 0) {
+    const options = { bubbles: true, cancelable: true, buttons: 1 }
+    this.marker(text, nth).dispatchEvent(new MouseEvent('mousedown', options))
+    window.dispatchEvent(new MouseEvent('mouseup', { ...options, buttons: 0 }))
+  }
+
+  marker(text: string, nth = 0): Element {
+    const markers = [...this.dom.querySelectorAll('.example-marker, .sub-example-marker')]
+    const found = markers.filter(({ textContent }) => textContent === text)[nth]
+    if (!found) throw new Error(`${text} 표시가 없습니다.`)
+    return found
+  }
+
+  /** 통째로 선택한 예문이나 하위 예문의 번호나 기호. 화면에 선택한 것으로 표시된 것을 읽는다. */
+  selected(): string | null {
+    const { selection } = this.editor.state
+    const shown = [...this.dom.querySelectorAll('.selected')]
+    if (!(selection instanceof ExampleSelection)) {
+      if (shown.length > 0) throw new Error('선택하지 않은 것이 선택한 것으로 보입니다.')
+      return null
+    }
+    if (shown.length !== 1 || shown[0] !== this.editor.view.nodeDOM(selection.from)) {
+      throw new Error('선택한 것이 화면에 표시되지 않았습니다.')
+    }
+    return this.markerAt(selection.from)
+  }
+
+  /** 글이 `text`인 문단, 예문의 글, 하위 예문에 커서를 둔다. 자리를 정하지 않으면 글의 끝이다. */
+  putCursor(text: string, offset = text.length, nth = 0) {
+    const found: number[] = []
+    this.editor.state.doc.descendants((node, pos) => {
+      if (node.isTextblock && node.textContent === text) found.push(pos)
+    })
+    const pos = found[nth]
+    if (pos === undefined) throw new Error(`글이 '${text}'인 줄이 없습니다.`)
+    this.editor.commands.setTextSelection(pos + 1 + offset)
+  }
+
+  copy(): TestClipboard {
+    return this.sendClipboard('copy', new TestClipboard())
+  }
+
+  cut(): TestClipboard {
+    return this.sendClipboard('cut', new TestClipboard())
+  }
+
+  /** 클립보드의 내용을 붙인다. 글을 주면 편집기 밖에서 복사한 글로 본다. */
+  paste(content: TestClipboard | string) {
+    const clipboard =
+      typeof content === 'string' ? new TestClipboard({ 'text/plain': content }) : content
+    this.sendClipboard('paste', clipboard)
+  }
+
+  private sendClipboard(type: string, clipboardData: TestClipboard): TestClipboard {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    this.dom.dispatchEvent(Object.assign(event, { clipboardData }))
+    return clipboardData
   }
 
   undo() {

@@ -1,9 +1,10 @@
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model'
 import {
   NodeSelection,
   TextSelection,
   type Command,
   type EditorState,
+  type Selection,
   type Transaction,
 } from '@tiptap/pm/state'
 import {
@@ -13,6 +14,7 @@ import {
   startAction,
   touchesExample,
 } from './exampleCommands'
+import { ExampleSelection } from './exampleSelection'
 
 /** 위로 옮기면 -1, 아래로 옮기면 1 */
 type Direction = -1 | 1
@@ -32,7 +34,7 @@ export function canMoveNode(doc: ProseMirrorNode, from: number, to: number): boo
 /**
  * 예문이나 하위 예문을 옮긴다. 키보드와 마우스가 함께 쓴다. 옮길 수 없는 자리면 null이다.
  * 빼고 넣는 것을 트랜잭션 하나에서 하므로 옮긴 것과 그 안의 id, 글, 서식이 그대로 남는다.
- * 커서, 선택한 글, 선택한 참조가 옮기는 것 안에 있으면 따라간다.
+ * 커서나 선택한 글, 참조, 예문이 옮기는 것 안에 있으면 따라간다.
  */
 export function moveNode(state: EditorState, from: number, to: number): Transaction | null {
   const { doc, selection } = state
@@ -44,8 +46,12 @@ export function moveNode(state: EditorState, from: number, to: number): Transact
   const movedTo = tr.mapping.map(to)
   tr.insert(movedTo, node)
 
-  if (selection.from > from && selection.to < end) {
-    const shift = movedTo - from
+  const shift = movedTo - from
+  if (selection instanceof ExampleSelection) {
+    if (selection.from >= from && selection.to <= end) {
+      tr.setSelection(ExampleSelection.create(tr.doc, selection.from + shift))
+    }
+  } else if (selection.from > from && selection.to < end) {
     if (selection instanceof TextSelection) {
       const { anchor, head } = selection
       tr.setSelection(TextSelection.create(tr.doc, anchor + shift, head + shift))
@@ -56,6 +62,12 @@ export function moveNode(state: EditorState, from: number, to: number): Transact
   return tr
 }
 
+/** 옮길 것을 찾을 선택의 양 끝. 통째로 선택한 것은 그 글에 커서가 있는 것과 같이 본다. */
+function findEnds(selection: Selection): { $from: ResolvedPos; $to: ResolvedPos } {
+  const { $head } = selection
+  return selection instanceof ExampleSelection ? { $from: $head, $to: $head } : selection
+}
+
 /**
  * Alt+↑, Alt+↓: 커서가 있는 하위 예문을 한 칸 옮긴다. 예문의 처음이나 끝에서는 이웃 예문으로 넘긴다.
  * 예문 안에서는 옮길 것이 없어도 키를 받아서 브라우저가 다른 동작을 하지 않게 한다.
@@ -64,7 +76,7 @@ function moveSubExample(direction: Direction): Command {
   return (state, dispatch) => {
     if (!touchesExample(state.selection)) return false
 
-    const { $from, $to } = state.selection
+    const { $from, $to } = findEnds(state.selection)
     const place = findPlaceInExample($from)
     if (!place || !$from.sameParent($to) || !isSubExample(place.block)) return true
 
@@ -84,7 +96,7 @@ function moveExample(direction: Direction): Command {
   return (state, dispatch) => {
     if (!touchesExample(state.selection)) return false
 
-    const { $from, $to } = state.selection
+    const { $from, $to } = findEnds(state.selection)
     const place = findPlaceInExample($from)
     if (!place || $from.before(1) !== $to.before(1)) return true
 

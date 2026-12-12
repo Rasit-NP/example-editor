@@ -17,6 +17,8 @@ export const Example = Node.create({
   name: 'example',
   group: 'block',
   content: 'exampleText subExample*',
+  // 통째로 선택하는 것은 `ExampleSelection`만 쓴다. Ctrl을 누른 채 글을 눌러도 노드가 선택되지 않게 한다.
+  selectable: false,
 
   addAttributes() {
     return { id: idAttribute }
@@ -39,6 +41,7 @@ export const Example = Node.create({
 export const ExampleText = Node.create({
   name: 'exampleText',
   content: EXAMPLE_INLINE_CONTENT,
+  selectable: false,
 
   parseHTML() {
     return [{ tag: 'div[data-type="example-text"]' }]
@@ -53,6 +56,7 @@ export const ExampleText = Node.create({
 export const SubExample = Node.create({
   name: 'subExample',
   content: EXAMPLE_INLINE_CONTENT,
+  selectable: false,
 
   addAttributes() {
     return { id: idAttribute }

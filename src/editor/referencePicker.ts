@@ -10,8 +10,10 @@ import {
   type EditorState,
 } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
+import { afterComposition } from './composition'
 import { startAction } from './exampleCommands'
 import { runCommand } from './exampleKeymap'
+import { ExampleSelection } from './exampleSelection'
 import { createReference } from './reference'
 import { createReferencePopup, isReferenceShortcut, type ReferencePopup } from './referencePopup'
 import { findExampleBefore, listTargets } from './referenceTargets'
@@ -80,9 +82,11 @@ function openAtSelection(view: EditorView) {
   view.dispatch(view.state.tr.scrollIntoView())
   const { doc, selection, tr } = view.state
   // 전체를 선택했을 때처럼 선택의 끝이 글 밖이면 바로 앞의 글 끝을 쓴다.
-  const pos = selection.$to.parent.inlineContent
+  const textEnd = selection.$to.parent.inlineContent
     ? selection.to
     : Selection.near(doc.resolve(selection.to), -1).to
+  // 예문을 통째로 선택했으면 하위 예문이 아니라 예문의 글 끝에 넣는다.
+  const pos = selection instanceof ExampleSelection ? selection.head : textEnd
   view.dispatch(tr.setMeta(pickerKey, { from: pos, to: pos }))
 }
 
@@ -131,14 +135,6 @@ function openWhileComposing(view: EditorView, event: KeyboardEvent): boolean {
   if (!view.composing || !isReferenceShortcut(event)) return false
   event.preventDefault()
   return runCommand(view, openReferencePicker)
-}
-
-/** 조합이 끝나고 그 글이 문서에 반영된 다음에 실행한다. */
-function afterComposition(view: EditorView, action: () => void) {
-  const run = () => {
-    if (!view.isDestroyed && !view.composing) action()
-  }
-  view.dom.addEventListener('compositionend', () => setTimeout(run), { once: true })
 }
 
 /** 목록이 열린 동안 문서가 바뀌면 자리를 따라가고, 자리가 없어졌으면 닫는다. */
