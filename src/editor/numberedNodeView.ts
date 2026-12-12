@@ -1,19 +1,24 @@
 import type { NodeViewRenderer } from '@tiptap/core'
 import type { Decoration } from '@tiptap/pm/view'
+import { startDrag } from './exampleDrag'
 import { getDisplayText } from './exampleNumbering'
 
 /**
  * 번호나 기호를 글 앞에 따로 그리는 화면을 만든다.
- * 번호는 글과 분리된 요소라서 편집되지 않고, 나중에 마우스로 끄는 손잡이로 쓸 수 있다.
+ * 번호는 글과 분리된 요소라서 편집되지 않고, 마우스로 끌어서 옮기는 손잡이가 된다.
  */
 export function createNumberedNodeView(className: 'example' | 'sub-example'): NodeViewRenderer {
-  return ({ node: initialNode, decorations: initialDecorations }) => {
+  return ({ node: initialNode, decorations: initialDecorations, view, getPos }) => {
     const dom = document.createElement('div')
     dom.className = className
 
     const marker = document.createElement('span')
     marker.className = `${className}-marker`
     marker.setAttribute('contenteditable', 'false')
+    marker.addEventListener('mousedown', (event) => {
+      const pos = getPos()
+      if (pos !== undefined) startDrag(view, pos, event)
+    })
 
     const contentDOM = document.createElement('div')
     contentDOM.className = `${className}-content`
