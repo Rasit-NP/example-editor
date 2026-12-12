@@ -19,7 +19,7 @@ export function createToolbar(element: HTMLElement, editor: Editor) {
   }
 
   addButton('예문', '새 예문 넣기 (Ctrl+Enter)', insertExample)
-  const subExampleButton = addButton('하위 예문', '하위 예문 추가', addSubExample)
+  const subExampleButton = addButton('하위 예문', '하위 예문 추가 (Alt+Enter)', addSubExample)
 
   // 버튼을 눌러도 편집기의 커서가 사라지지 않게 한다.
   element.addEventListener('mousedown', (event) => event.preventDefault())

@@ -15,7 +15,7 @@ function open(...lines: string[]) {
   test = new TestEditor(...lines)
 }
 
-/** 본문과 하위 예문, 일반 문단의 화면 요소를 위에서부터 늘어놓는다. */
+/** 예문의 글과 하위 예문, 일반 문단의 화면 요소를 위에서부터 늘어놓는다. */
 function lineElements(): HTMLElement[] {
   return [...test.dom.querySelectorAll<HTMLElement>('p, [data-type="example-text"], .sub-example')]
 }
@@ -107,24 +107,24 @@ function dropLine(): HTMLElement | null {
 
 describe('예문 번호 끌기', () => {
   it('예문 전체를 다른 예문의 앞으로 옮긴다', () => {
-    open('(1) 하나', '(2) 본문', '가. 둘', '(3) 셋|')
+    open('(1) 하나', '(2) 예문', '가. 둘', '(3) 셋|')
     expectMove(
       test,
       () => drag(marker('(3)'), upper(0)),
       '(1) 셋|',
       '(2) 하나',
-      '(3) 본문',
+      '(3) 예문',
       '가. 둘',
     )
   })
 
   it('하위 예문이 있는 예문을 아래의 일반 문단 뒤로 옮긴다', () => {
-    open('(1) 본문', '가. 하나|', '나. 둘', '문단', '(2) 셋')
+    open('(1) 예문', '가. 하나|', '나. 둘', '문단', '(2) 셋')
     expectMove(
       test,
       () => drag(marker('(1)'), lower(3)),
       '문단',
-      '(1) 본문',
+      '(1) 예문',
       '가. 하나|',
       '나. 둘',
       '(2) 셋',
@@ -137,11 +137,11 @@ describe('예문 번호 끌기', () => {
   })
 
   it('다른 예문 위에 놓아도 그 안으로 들어가지 않는다', () => {
-    open('(1) 하나|', '(2) 본문', '가. 둘', '나. 셋', '다. 넷')
+    open('(1) 하나|', '(2) 예문', '가. 둘', '나. 셋', '다. 넷')
     expectMove(
       test,
       () => drag(marker('(1)'), lower(3)),
-      '(1) 본문',
+      '(1) 예문',
       '가. 둘',
       '나. 셋',
       '다. 넷',
@@ -152,21 +152,21 @@ describe('예문 번호 끌기', () => {
 
 describe('끌어 옮긴 뒤의 커서', () => {
   it('다른 곳에 있던 커서는 옮긴 글의 맨 앞으로 오고, 실행 취소해도 그 글에 남는다', () => {
-    open('(1) 하나|', '(2) 본문', '가. 둘')
+    open('(1) 하나|', '(2) 예문', '가. 둘')
     drag(marker('가.'), lower(0))
-    expect(test.lines()).toEqual(['(1) 하나', '가. |둘', '(2) 본문'])
+    expect(test.lines()).toEqual(['(1) 하나', '가. |둘', '(2) 예문'])
     test.undo()
-    expect(test.lines()).toEqual(['(1) 하나', '(2) 본문', '가. |둘'])
+    expect(test.lines()).toEqual(['(1) 하나', '(2) 예문', '가. |둘'])
   })
 })
 
 describe('하위 예문 기호 끌기', () => {
   it('같은 예문 안에서 원하는 순서로 옮긴다', () => {
-    open('(1) 본문', '가. 하나|', '나. 둘', '다. 셋', '라. 넷')
+    open('(1) 예문', '가. 하나|', '나. 둘', '다. 셋', '라. 넷')
     expectMove(
       test,
       () => drag(marker('가.'), lower(3)),
-      '(1) 본문',
+      '(1) 예문',
       '가. 둘',
       '나. 셋',
       '다. 하나|',
@@ -175,50 +175,50 @@ describe('하위 예문 기호 끌기', () => {
   })
 
   it('(1)의 나를 (2)의 첫 하위 예문으로 옮긴다', () => {
-    open('(1) 가. 하나', '나. 둘|', '다. 셋', '(2) 가. 넷')
+    open('(1) ', '가. 하나', '나. 둘|', '다. 셋', '(2) ', '가. 넷')
     expectMove(
       test,
-      () => drag(marker('나.'), upper(3)),
-      '(1) 가. 하나',
+      () => drag(marker('나.'), upper(5)),
+      '(1) ', '가. 하나',
       '나. 셋',
-      '(2) 가. 둘|',
+      '(2) ', '가. 둘|',
       '나. 넷',
     )
   })
 
   it('다른 예문의 가운데로 옮긴다', () => {
-    open('(1) 가. 하나', '나. 둘', '(2) 가. 셋|', '나. 넷')
+    open('(1) ', '가. 하나', '나. 둘', '(2) ', '가. 셋|', '나. 넷')
     expectMove(
       test,
-      () => drag(marker('가.', 1), lower(0)),
-      '(1) 가. 하나',
+      () => drag(marker('가.', 1), lower(1)),
+      '(1) ', '가. 하나',
       '나. 셋|',
       '다. 둘',
-      '(2) 가. 넷',
+      '(2) ', '가. 넷',
     )
   })
 
-  it('본문만 있는 예문의 본문 위쪽에 놓아도 본문 아래에 들어간다', () => {
-    open('(1) 본문', '(2) 가. 하나', '나. 둘|')
+  it('하위 예문이 없는 예문의 글 위쪽에 놓아도 그 글 아래에 들어간다', () => {
+    open('(1) 예문', '(2) ', '가. 하나', '나. 둘|')
     expectMove(
       test,
       () => drag(marker('나.'), upper(0)),
-      '(1) 본문',
+      '(1) 예문',
       '가. 둘|',
-      '(2) 가. 하나',
+      '(2) ', '가. 하나',
     )
   })
 
-  it('하나 남은 하위 예문을 옮기면 원래 예문은 빈 본문으로 남는다', () => {
-    open('(1) 가. 하나|', '(2) 가. 둘')
-    expectMove(test, () => drag(marker('가.'), lower(1)), '(1) ', '(2) 가. 둘', '나. 하나|')
+  it('하나 남은 하위 예문을 옮기면 원래 예문은 빈 글의 번호 줄로 남는다', () => {
+    open('(1) ', '가. 하나|', '(2) ', '가. 둘')
+    expectMove(test, () => drag(marker('가.'), lower(3)), '(1) ', '(2) ', '가. 둘', '나. 하나|')
   })
 
   it('서식과 줄바꿈을 지킨다', () => {
-    open('(1) 가. |하나/둘|', '나. 셋')
+    open('(1) ', '가. |하나/둘|', '나. 셋')
     test.editor.commands.toggleBold()
     test.editor.commands.toggleUnderline()
-    expectMove(test, () => drag(marker('가.'), lower(1)), '(1) 가. 셋', '나. |하나/둘|')
+    expectMove(test, () => drag(marker('가.'), lower(2)), '(1) ', '가. 셋', '나. |하나/둘|')
     expect(test.editor.getHTML()).toContain('<strong><u>하나<br>둘</u></strong>')
   })
 })
@@ -232,7 +232,7 @@ describe('옮기지 않는 끌기', () => {
     ['하위 예문을 일반 문단에 놓기', '나.', () => upper(4)],
     ['하위 예문을 문서 아래의 빈 곳에 놓기', '나.', () => topOfLine(6) + 50],
   ])('%s', (_name, text, y) => {
-    open('(1) 하나', '(2) 본|문', '가. 둘', '나. 셋', '문단', '(3) 넷')
+    open('(1) 하나', '(2) 예|문', '가. 둘', '나. 셋', '문단', '(3) 넷')
     const { doc } = test.editor.state
     drag(marker(text), y())
     expect(test.editor.state.doc.eq(doc)).toBe(true)
@@ -276,19 +276,19 @@ describe('옮기지 않는 끌기', () => {
   })
 
   it('누르기만 하면 그 글의 맨 앞에 커서를 둔다', () => {
-    open('(1) 하나|', '(2) 본문', '가. 둘')
+    open('(1) 하나|', '(2) 예문', '가. 둘')
     press(marker('가.'))
     release(TOP)
-    expect(test.lines()).toEqual(['(1) 하나', '(2) 본문', '가. |둘'])
+    expect(test.lines()).toEqual(['(1) 하나', '(2) 예문', '가. |둘'])
     press(marker('(2)'))
     release(TOP)
-    expect(test.lines()).toEqual(['(1) 하나', '(2) |본문', '가. 둘'])
+    expect(test.lines()).toEqual(['(1) 하나', '(2) |예문', '가. 둘'])
   })
 })
 
 describe('끄는 동안', () => {
   it('놓일 자리에 선을 보여 주고, 놓을 수 없는 자리와 제자리에서는 감춘다', () => {
-    open('(1) 본문', '가. 하나|', '나. 둘', '문단', '(2) 셋')
+    open('(1) 예문', '가. 하나|', '나. 둘', '문단', '(2) 셋')
     press(marker('가.'))
     moveTo(lower(2))
     expect(dropLine()?.hidden).toBe(false)

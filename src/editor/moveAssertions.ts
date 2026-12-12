@@ -2,14 +2,13 @@ import { undoDepth } from '@tiptap/pm/history'
 import { expect } from 'vitest'
 import type { TestEditor } from './testEditor'
 
-/** 예문과 하위 예문의 내용을 id로 찾는다. 하위 예문이 떠나거나 들어온 예문은 본문만 비교한다. */
+/** 예문과 하위 예문의 내용을 id로 찾는다. 하위 예문이 떠나거나 들어온 예문은 예문의 글만 비교한다. */
 function contentById(test: TestEditor): Map<string, unknown> {
   const contents = new Map<string, unknown>()
   test.editor.state.doc.descendants((node) => {
     if (node.type.name === 'subExample') contents.set(node.attrs.id, node.toJSON().content)
     if (node.type.name === 'example') {
-      const text = node.firstChild?.type.name === 'exampleText' ? node.firstChild : null
-      contents.set(node.attrs.id, text?.toJSON().content)
+      contents.set(node.attrs.id, node.child(0).toJSON().content)
     }
   })
   return contents
