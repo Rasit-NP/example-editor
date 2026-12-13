@@ -1,3 +1,8 @@
+/* 화살표 키로 커서를 옮길 때처럼 브라우저가 화면을 넘길 때도 커서가 파일 줄과 도구 모음에 가리지 않게 한다. */
+html {
+  scroll-padding: 112px 0 24px;
+}
+
 body {
   margin: 0;
   background: #f3f3f3;
@@ -6,22 +11,56 @@ body {
   line-height: 1.7;
 }
 
-#toolbar {
+/* 파일 줄과 도구 모음. 높이를 바꾸면 `createEditor.ts`와 `exampleDrag.ts`의 값도 함께 고친다. */
+#top-bar {
   position: sticky;
   top: 0;
   z-index: 1;
-  box-sizing: border-box;
-  display: flex;
-  gap: 8px;
   max-width: 800px;
-  height: 48px;
   margin: 0 auto;
-  padding: 8px 56px;
-  border-bottom: 1px solid #ddd;
   background: #fff;
 }
 
+#file-bar,
+#toolbar {
+  box-sizing: border-box;
+  display: flex;
+  gap: 8px;
+  height: 48px;
+  padding: 8px 56px;
+  border-bottom: 1px solid #ddd;
+}
+
+/* 버튼 오른쪽에 파일 이름과 저장 상태를 두 줄로 적는다. */
+.file-info {
+  flex: 1;
+  min-width: 0;
+  margin-left: 8px;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.file-info div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-name {
+  font-weight: bold;
+}
+
+.file-status {
+  color: #666;
+}
+
+.file-status.unsaved {
+  color: #b3470a;
+}
+
+#file-bar button,
 #toolbar button {
+  flex: none;
   padding: 0 12px;
   border: 1px solid #bbb;
   border-radius: 4px;
@@ -32,6 +71,7 @@ body {
   cursor: pointer;
 }
 
+#file-bar button:hover,
 #toolbar button:hover {
   background: #f0f0f0;
 }
@@ -68,7 +108,7 @@ body {
 
 #editor .tiptap {
   box-sizing: border-box;
-  min-height: calc(100vh - 49px);
+  min-height: calc(100vh - 97px);
   padding: 48px 56px;
   background: #fff;
   outline: none;
@@ -254,7 +294,7 @@ body {
   color: #666;
 }
 
-/* 예문을 지우기 전에 묻는 창과 설정 창 */
+/* 묻거나 알리는 창과 설정 창 */
 .confirm-dialog,
 .settings-dialog {
   box-sizing: border-box;
@@ -275,6 +315,7 @@ body {
 
 .confirm-dialog p {
   margin: 0 0 20px;
+  white-space: pre-line;
 }
 
 .confirm-dialog div {

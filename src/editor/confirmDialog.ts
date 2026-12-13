@@ -1,4 +1,4 @@
-import { openModal } from './modalDialog'
+import { openModal, type Modal } from './modalDialog'
 
 interface ConfirmOptions {
   /** 화면을 읽어 주는 도구에 알릴 창의 이름 */
@@ -24,6 +24,25 @@ export function openConfirmDialog({
   confirmLabel,
   onClose,
 }: ConfirmOptions): ConfirmDialog {
+  let isConfirmed = false
+  const { modal, addButton } = openMessage(label, message, () => onClose(isConfirmed))
+  addButton(confirmLabel, () => (isConfirmed = true)).className = 'danger'
+  addButton('취소').focus()
+  return { cancel: modal.close }
+}
+
+/** 알리기만 하는 창을 띄운다. [확인]이나 Esc로 닫는다. */
+export function openNoticeDialog(label: string, message: string, onClose: () => void) {
+  const { addButton } = openMessage(label, message, onClose)
+  addButton('확인').focus()
+}
+
+/** 글과 버튼만 있는 창. 어느 버튼을 눌러도 닫힌다. */
+function openMessage(
+  label: string,
+  message: string,
+  onClose: () => void,
+): { modal: Modal; addButton: (label: string, action?: () => void) => HTMLButtonElement } {
   const dom = document.createElement('dialog')
   dom.className = 'confirm-dialog'
   dom.setAttribute('role', 'alertdialog')
@@ -33,26 +52,20 @@ export function openConfirmDialog({
   text.id = 'confirm-dialog-message'
   text.textContent = message
   dom.setAttribute('aria-describedby', text.id)
+  const buttons = document.createElement('div')
+  dom.append(text, buttons)
 
-  let isConfirmed = false
-  const addButton = (buttonLabel: string, confirmed: boolean) => {
+  const modal = openModal(dom, onClose)
+  const addButton = (buttonLabel: string, action?: () => void) => {
     const button = document.createElement('button')
     button.type = 'button'
     button.textContent = buttonLabel
     button.addEventListener('click', () => {
-      isConfirmed = confirmed
+      action?.()
       modal.close()
     })
     buttons.append(button)
     return button
   }
-  const buttons = document.createElement('div')
-  addButton(confirmLabel, true).className = 'danger'
-  const cancelButton = addButton('취소', false)
-  dom.append(text, buttons)
-
-  const modal = openModal(dom, () => onClose(isConfirmed))
-  cancelButton.focus()
-
-  return { cancel: modal.close }
+  return { modal, addButton }
 }
