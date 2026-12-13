@@ -230,7 +230,7 @@ export class TestEditor {
   }
 
   /** 떠 있는 창의 버튼을 누른다. */
-  answer(label: '지우기' | '취소' | '복구하기' | '버리기') {
+  answer(label: '지우기' | '취소' | '복구하기' | '버리기' | '그대로 복사' | '확인') {
     const buttons = [...(this.dialog()?.querySelectorAll('button') ?? [])]
     const button = buttons.find(({ textContent }) => textContent === label)
     if (!button) throw new Error(`[${label}] 버튼이 없습니다.`)
