@@ -12,11 +12,16 @@ import {
   insertParagraphAtEnd,
   insertParagraphAtStart,
   keepFocusInExample,
-  moveAboveFirstExample,
-  moveBelowLastExample,
   turnSubExampleIntoText,
   turnTextIntoSubExample,
 } from './exampleCommands'
+import {
+  moveAboveFirstExample,
+  moveBelowLastExample,
+  moveDownAcrossNumberLine,
+  moveToEndOfNumberLine,
+  moveUpAcrossNumberLine,
+} from './exampleCursor'
 import {
   moveExampleDown,
   moveExampleUp,
@@ -37,8 +42,12 @@ const KEYS: Record<string, Command> = {
   'Shift-Backspace': backspaceInExample,
   Delete: deleteBeforeExample,
   'Mod-Delete': deleteBeforeExample,
-  ArrowUp: moveAboveFirstExample,
-  ArrowDown: moveBelowLastExample,
+  ArrowUp: chainCommands(moveAboveFirstExample, moveUpAcrossNumberLine(false)),
+  ArrowDown: chainCommands(moveBelowLastExample, moveDownAcrossNumberLine(false)),
+  'Shift-ArrowUp': moveUpAcrossNumberLine(true),
+  'Shift-ArrowDown': moveDownAcrossNumberLine(true),
+  End: moveToEndOfNumberLine(false),
+  'Shift-End': moveToEndOfNumberLine(true),
   'Alt-ArrowUp': moveSubExampleUp,
   'Alt-ArrowDown': moveSubExampleDown,
   'Alt-Shift-ArrowUp': moveExampleUp,

@@ -47,6 +47,11 @@ export function isSubExample(node: ProseMirrorNode): boolean {
   return node.type.name === 'subExample'
 }
 
+/** 예문의 글이 비어 있어서 번호와 첫 하위 예문이 한 줄에 놓이는 예문인지 본다. */
+export function hasSubOnNumberLine(example: ProseMirrorNode): boolean {
+  return example.childCount > 1 && example.child(0).content.size === 0
+}
+
 function isEmptyParagraph(node: ProseMirrorNode | null | undefined): boolean {
   return node?.type.name === 'paragraph' && node.content.size === 0
 }
@@ -297,23 +302,4 @@ export const insertParagraphAtEnd: Command = (state, dispatch) => {
 function insertParagraphAt(pos: number, state: EditorState, dispatch: (tr: Transaction) => void) {
   const tr = startAction(state).insert(pos, getNodeType('paragraph', state.schema).create())
   dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView())
-}
-
-/** ↑: 문서 맨 앞 예문의 첫 줄에서 누르면 그 위에 문단을 만든다. */
-export const moveAboveFirstExample: Command = (state, dispatch, view) => {
-  const { $from, empty } = state.selection
-  const place = findPlaceInExample($from)
-  if (!empty || !place || place.examplePos > 0 || place.blockIndex > 0) return false
-  if (!view?.endOfTextblock('up')) return false
-  return insertParagraphAtStart(state, dispatch)
-}
-
-/** ↓: 문서 맨 끝 예문의 마지막 줄에서 누르면 그 아래에 문단을 만든다. */
-export const moveBelowLastExample: Command = (state, dispatch, view) => {
-  const { $from, empty } = state.selection
-  const place = findPlaceInExample($from)
-  if (!empty || !place || place.blockIndex < place.example.childCount - 1) return false
-  if (place.examplePos + place.example.nodeSize < state.doc.content.size) return false
-  if (!view?.endOfTextblock('down')) return false
-  return insertParagraphAtEnd(state, dispatch)
 }

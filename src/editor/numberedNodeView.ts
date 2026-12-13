@@ -1,5 +1,7 @@
 import type { NodeViewRenderer } from '@tiptap/core'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { Decoration } from '@tiptap/pm/view'
+import { hasSubOnNumberLine, isExample } from './exampleCommands'
 import { startDrag } from './exampleDrag'
 import { getDisplayText } from './exampleNumbering'
 
@@ -25,18 +27,19 @@ export function createNumberedNodeView(className: 'example' | 'sub-example'): No
 
     dom.append(marker, contentDOM)
 
-    const showNumber = (decorations: readonly Decoration[]) => {
+    const show = (node: ProseMirrorNode, decorations: readonly Decoration[]) => {
       const text = getDisplayText(decorations)
       if (marker.textContent !== text) marker.textContent = text
+      dom.classList.toggle('sub-on-number-line', isExample(node) && hasSubOnNumberLine(node))
     }
-    showNumber(initialDecorations)
+    show(initialNode, initialDecorations)
 
     return {
       dom,
       contentDOM,
       update(node, decorations) {
         if (node.type !== initialNode.type) return false
-        showNumber(decorations)
+        show(node, decorations)
         return true
       },
       ignoreMutation: (mutation) => {
