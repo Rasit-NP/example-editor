@@ -231,6 +231,57 @@ describe('예문 복사해서 붙이기', () => {
   })
 })
 
+describe('편집기 밖으로 복사하기', () => {
+  const DOCUMENT = ['본문 [(2나)]은 글', '(1) 하나', '(2) ', '가. 둘 [(1)]', '나. 셋', '(3) 넷']
+
+  /** 일반 텍스트를 돌려준다. HTML에도 같은 글이 들어 있는지 함께 본다. */
+  function read(clipboard: TestClipboard): string {
+    const text = clipboard.getData('text/plain')
+    const html = new DOMParser().parseFromString(clipboard.getData('text/html'), 'text/html')
+    const paragraphs = [...html.querySelectorAll('p')].map(({ textContent }) => textContent)
+    expect(paragraphs.join('\n')).toBe(text)
+    expect(html.body.textContent).toBe(paragraphs.join(''))
+    return text
+  }
+
+  it('통째로 선택한 예문은 다시 매기지 않고 지금의 번호로 담는다', () => {
+    open('|', ...DOCUMENT)
+    test.click('(2)')
+    expect(read(test.copy())).toBe('(2)\t가.\t둘 (1)\n\t나.\t셋')
+    test.click('(3)')
+    expect(read(test.copy())).toBe('(3)\t넷')
+  })
+
+  it('하위 예문 하나는 지금의 기호로 담는다', () => {
+    open('|', ...DOCUMENT)
+    test.click('나.')
+    expect(read(test.copy())).toBe('\t나.\t셋')
+  })
+
+  it('글의 일부만 선택하면 번호 없이 글만, 그 안의 참조는 글자로 담는다', () => {
+    open('본문 |[(1가)]은| 글', '(1) ', '가. 하나')
+    expect(read(test.copy())).toBe('(1가)은')
+    open('(1) 하|나', '(2) 둘', '가. 셋|')
+    expect(read(test.copy())).toBe('나\n(2)\t둘\n\t가.\t셋')
+    open('(1) |하나|')
+    expect(read(test.copy())).toBe('하나')
+  })
+
+  it('참조 하나만 선택해도 글자로 담고, 오류 참조는 묻지 않고 (??)로 담는다', () => {
+    open('|[(1)]|[(9)]', '(1) 하나')
+    expect(read(test.copy())).toBe('(1)')
+    test.editor.commands.setNodeSelection(2)
+    expect(read(test.copy())).toBe('(??)')
+    expect(test.dialog()).toBeNull()
+  })
+
+  it('잘라낼 때는 지우기 전의 번호로 담는다', () => {
+    open('|', '(1) 하나', '가. [(1가)]과 [(2)]', '(2) 둘')
+    test.click('(1)')
+    expect(read(test.cut())).toBe('(1)\t하나\n\t가.\t(1가)과 (2)')
+  })
+})
+
 describe('예문이 붙는 자리', () => {
   function copyExample(): TestClipboard {
     test.click('(1)')
@@ -717,13 +768,14 @@ describe('편집기 밖의 글', () => {
     expect(test.editor.getHTML()).toBe('<p><strong>굵글게</strong></p>')
   })
 
-  it('이 편집기에서 복사한 것도 글만 붙이면 외부의 글과 같다', () => {
+  it('이 편집기에서 복사한 것도 글만 붙이면 외부의 글과 같아서 번호가 글자로 들어간다', () => {
     open('(1) 하나|', '가. 둘', '문단')
     test.click('(1)')
     const plain = test.copy().getData('text/plain')
     test.putCursor('문단')
     test.paste(plain)
-    expect(test.lines()).toEqual(['(1) 하나', '가. 둘', '문단하나', '둘|'])
+    expect(test.lines()).toEqual(['(1) 하나', '가. 둘', '문단(1)\t하나', '\t가.\t둘|'])
+    expect(test.ids()).toHaveLength(2)
   })
 
   it('이 편집기의 표시가 있어도 내용이 잘못되었으면 글만 받는다', () => {
