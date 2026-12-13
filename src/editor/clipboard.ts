@@ -3,8 +3,11 @@ import { closeHistory } from '@tiptap/pm/history'
 import type { Mark, Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
+import { toHangulText } from '../export/hangulText'
+import type { Numbering } from '../numbering/numbering'
 import { afterComposition } from './composition'
 import { startAction } from './exampleCommands'
+import { getNumbering } from './exampleNumbering'
 import { insertContent, pasteContent } from './pasteContent'
 import { readSelectedContent, removeSelectedContent, setCursorAt } from './selectedContent'
 
@@ -55,10 +58,7 @@ function handleCopy(view: EditorView, event: ClipboardEvent): boolean {
   const content = readSelectedContent(state.doc, state.selection)
   if (!content) return true
 
-  const { dom, text } = view.serializeForClipboard(state.selection.content())
-  data.clearData()
-  data.setData('text/html', writeContent(content.nodes) + dom.innerHTML)
-  data.setData('text/plain', text)
+  writeClipboard(data, content.nodes, getNumbering(state))
 
   if (event.type === 'cut' && view.editable) {
     const tr = startAction(state)
@@ -132,6 +132,21 @@ function handleDrop(view: EditorView, event: DragEvent): boolean {
   view.focus()
   dispatchAlone(view, tr.setMeta('uiEvent', 'drop'))
   return true
+}
+
+/**
+ * 한글에 붙일 글을 일반 텍스트와 HTML로 담는다. 번호, 기호, 참조는 `numbering`의 글자로 들어간다.
+ * 이 편집기에 붙이면 글자가 아니라 원래 내용을 되살린다.
+ */
+export function writeClipboard(
+  data: DataTransfer,
+  nodes: readonly ProseMirrorNode[],
+  numbering: Numbering,
+) {
+  const { text, html } = toHangulText(nodes, numbering)
+  data.clearData()
+  data.setData('text/html', writeContent(nodes) + html)
+  data.setData('text/plain', text)
 }
 
 /** 붙여 넣을 때 그대로 되살릴 수 있게, 화면에 보이지 않는 요소에 내용을 담는다. */
