@@ -1,5 +1,7 @@
 import { AllSelection } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
+import { setNumberingSettings } from './exampleNumbering'
 import { TestEditor } from './testEditor'
 import { createToolbar } from './toolbar'
 
@@ -438,4 +440,33 @@ describe('예문이 많은 문서', () => {
     expect(references[0]).toBe('(500)')
     expect(references.slice(1)).toEqual(Array.from({ length: 500 }, (_, i) => `(${i + 2})`))
   })
+})
+
+describe('표기 설정을 바꾼 참조 목록', () => {
+  const change = (settings: Partial<NumberingSettings>) =>
+    setNumberingSettings(test.editor, { ...DEFAULT_NUMBERING_SETTINGS, ...settings })
+
+  it('열려 있는 동안 바꿔도 새 표기로 보인다', () => {
+    open('|', '(1) 하나', '가. 둘')
+    test.press('k', CTRL)
+    change({ labelScheme: 'consonant', subExampleReferenceFormat: '({n}){s}' })
+    expect(options()).toEqual(['>(1) 하나', 'ㄱ. 둘 (1)ㄱ'])
+  })
+
+  it.each(['2가', '(2가)', '(2)가', '(2-가)', '2-가'])(
+    '형식이 달라도 번호 %s로 찾는다',
+    (query) => {
+      open('|', '(1) 하나', '가. 둘', '(2) 셋', '가. 넷', '나. 다섯')
+      change({
+        exampleFormat: '[{n}]',
+        subExampleFormat: '({s})',
+        subExampleReferenceFormat: '({n}-{s})',
+      })
+      test.press('k', CTRL)
+      search(query)
+      expect(options()).toEqual(['>(가) 넷 (2-가)'])
+      press('Enter')
+      expect(test.lines()[0]).toBe('[(2-가)]|')
+    },
+  )
 })

@@ -1,15 +1,24 @@
-import { Extension } from '@tiptap/core'
+import { Extension, type Editor } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import {
   computeNumbering,
+  DEFAULT_NUMBERING_SETTINGS,
   resolveReference,
   type ExampleSummary,
   type Numbering,
+  type NumberingSettings,
 } from '../numbering/numbering'
+import { isSameSettings } from '../numbering/settings'
+
+interface NumberingOptions {
+  /** 처음에 쓸 표기 설정 */
+  settings: Readonly<NumberingSettings>
+}
 
 interface NumberingState {
+  settings: Readonly<NumberingSettings>
   numbering: Numbering
   /** 예문, 하위 예문, 참조에 표시할 글자를 화면에 전하는 decoration */
   decorations: DecorationSet
@@ -19,17 +28,25 @@ interface NumberingState {
 
 const numberingKey = new PluginKey<NumberingState>('exampleNumbering')
 
-/** 문서가 바뀔 때마다 번호와 기호를 다시 계산해 플러그인 상태에 둔다. */
-export const ExampleNumbering = Extension.create({
+/** 문서나 표기 설정이 바뀔 때마다 번호와 기호를 다시 계산해 플러그인 상태에 둔다. */
+export const ExampleNumbering = Extension.create<NumberingOptions>({
   name: 'exampleNumbering',
 
+  addOptions: () => ({ settings: DEFAULT_NUMBERING_SETTINGS }),
+
   addProseMirrorPlugins() {
+    const { settings: initialSettings } = this.options
     return [
       new Plugin<NumberingState>({
         key: numberingKey,
         state: {
-          init: (_config, state) => numberDocument(state.doc),
-          apply: (tr, previous) => (tr.docChanged ? numberDocument(tr.doc) : previous),
+          init: (_config, state) => numberDocument(state.doc, initialSettings),
+          apply: (tr, previous) => {
+            const settings: Readonly<NumberingSettings> | undefined = tr.getMeta(numberingKey)
+            return settings || tr.docChanged
+              ? numberDocument(tr.doc, settings ?? previous.settings)
+              : previous
+          },
         },
         props: {
           decorations: (state) => numberingKey.getState(state)?.decorations,
@@ -42,6 +59,36 @@ export const ExampleNumbering = Extension.create({
 /** 현재 문서의 번호와 기호 */
 export function getNumbering(state: EditorState): Numbering {
   return numberingKey.getState(state)?.numbering ?? new Map()
+}
+
+/** 지금 쓰고 있는 표기 설정 */
+export function getNumberingSettings(state: EditorState): Readonly<NumberingSettings> {
+  return numberingKey.getState(state)?.settings ?? DEFAULT_NUMBERING_SETTINGS
+}
+
+/**
+ * 표기 설정을 바꾸고 문서 전체의 번호와 참조를 다시 그린다. 이미 같은 설정이면 아무 일도 하지 않는다.
+ * 문서를 고치는 것이 아니므로 실행 취소 기록에 남지 않는다.
+ */
+export function setNumberingSettings({ view }: Editor, settings: Readonly<NumberingSettings>) {
+  if (isSameSettings(settings, getNumberingSettings(view.state))) return
+  view.dispatch(view.state.tr.setMeta(numberingKey, { ...settings }))
+}
+
+/** 표기 설정이 바뀔 때마다 새 설정을 알린다. 돌려준 함수를 부르면 그만 알린다. */
+export function onNumberingSettingsChange(
+  editor: Editor,
+  listener: (settings: Readonly<NumberingSettings>) => void,
+): () => void {
+  let previous = getNumberingSettings(editor.state)
+  const check = () => {
+    const settings = getNumberingSettings(editor.state)
+    if (settings === previous) return
+    previous = settings
+    listener(settings)
+  }
+  editor.on('transaction', check)
+  return () => editor.off('transaction', check)
 }
 
 /** 현재 문서에서 대상이 없는 오류 참조의 위치. 문서 순서대로 늘어놓는다. */
@@ -62,7 +109,10 @@ export function isBrokenReference(decorations: readonly Decoration[]): boolean {
   return decorations.some(({ spec }) => spec.broken === true)
 }
 
-function numberDocument(doc: ProseMirrorNode): NumberingState {
+function numberDocument(
+  doc: ProseMirrorNode,
+  settings: Readonly<NumberingSettings>,
+): NumberingState {
   const examples: ExampleSummary[] = []
   const numbered: { id: string; from: number; to: number }[] = []
 
@@ -80,7 +130,7 @@ function numberDocument(doc: ProseMirrorNode): NumberingState {
     examples.push({ id: example.attrs.id, subExampleIds })
   })
 
-  const numbering = computeNumbering(examples)
+  const numbering = computeNumbering(examples, settings)
   const decorations = numbered.map(({ id, from, to }) =>
     Decoration.node(from, to, {}, { displayText: numbering.get(id)?.displayText }),
   )
@@ -93,5 +143,10 @@ function numberDocument(doc: ProseMirrorNode): NumberingState {
     if (spec.broken) brokenReferences.push(pos)
     decorations.push(Decoration.node(pos, pos + node.nodeSize, {}, spec))
   })
-  return { numbering, decorations: DecorationSet.create(doc, decorations), brokenReferences }
+  return {
+    settings,
+    numbering,
+    decorations: DecorationSet.create(doc, decorations),
+    brokenReferences,
+  }
 }

@@ -1,3 +1,5 @@
+import { openModal, type Modal } from './modalDialog'
+
 interface ConfirmOptions {
   /** 화면을 읽어 주는 도구에 알릴 창의 이름 */
   label: string
@@ -22,6 +24,47 @@ export function openConfirmDialog({
   confirmLabel,
   onClose,
 }: ConfirmOptions): ConfirmDialog {
+  let isConfirmed = false
+  const { modal, addButton } = openMessage(label, message, () => onClose(isConfirmed))
+  addButton(confirmLabel, () => (isConfirmed = true)).className = 'danger'
+  addButton('취소').focus()
+  return { cancel: modal.close }
+}
+
+interface ChoiceOptions {
+  label: string
+  message: string
+  /** 눈에 띄게 하고 처음부터 초점을 둘 안전한 쪽의 버튼 */
+  acceptLabel: string
+  rejectLabel: string
+  onClose: (accepted: boolean) => void
+}
+
+/** 둘 가운데 하나를 반드시 고르게 한다. 고르지 않고 Esc로 닫으면 다시 묻는다. */
+export function openChoiceDialog(options: ChoiceOptions) {
+  let accepted: boolean | null = null
+  const { addButton } = openMessage(options.label, options.message, () => {
+    if (accepted === null) openChoiceDialog(options)
+    else options.onClose(accepted)
+  })
+  const accept = addButton(options.acceptLabel, () => (accepted = true))
+  accept.className = 'primary'
+  addButton(options.rejectLabel, () => (accepted = false))
+  accept.focus()
+}
+
+/** 알리기만 하는 창을 띄운다. [확인]이나 Esc로 닫는다. */
+export function openNoticeDialog(label: string, message: string, onClose: () => void) {
+  const { addButton } = openMessage(label, message, onClose)
+  addButton('확인').focus()
+}
+
+/** 글과 버튼만 있는 창. 어느 버튼을 눌러도 닫힌다. */
+function openMessage(
+  label: string,
+  message: string,
+  onClose: () => void,
+): { modal: Modal; addButton: (label: string, action?: () => void) => HTMLButtonElement } {
   const dom = document.createElement('dialog')
   dom.className = 'confirm-dialog'
   dom.setAttribute('role', 'alertdialog')
@@ -31,62 +74,20 @@ export function openConfirmDialog({
   text.id = 'confirm-dialog-message'
   text.textContent = message
   dom.setAttribute('aria-describedby', text.id)
+  const buttons = document.createElement('div')
+  dom.append(text, buttons)
 
-  let isOpen = true
-  const close = (confirmed: boolean) => {
-    if (!isOpen) return
-    isOpen = false
-    dom.close()
-    dom.remove()
-    swallowRepeatedKey()
-    onClose(confirmed)
-  }
-
-  const addButton = (buttonLabel: string, confirmed: boolean) => {
+  const modal = openModal(dom, onClose)
+  const addButton = (buttonLabel: string, action?: () => void) => {
     const button = document.createElement('button')
     button.type = 'button'
     button.textContent = buttonLabel
-    button.addEventListener('click', () => close(confirmed))
+    button.addEventListener('click', () => {
+      action?.()
+      modal.close()
+    })
     buttons.append(button)
     return button
   }
-  const buttons = document.createElement('div')
-  addButton(confirmLabel, true).className = 'danger'
-  const cancelButton = addButton('취소', false)
-  dom.append(text, buttons)
-
-  dom.addEventListener('keydown', (event) => {
-    // Chrome은 초점이 창에 있어도 Ctrl+Z와 Ctrl+Y로 편집기의 글을 되돌린다.
-    const isUndo = event.ctrlKey && ['KeyZ', 'KeyY'].includes(event.code)
-    // 창을 띄운 키를 계속 누르고 있어도 [취소]가 눌리지 않게 한다.
-    if (event.repeat || isUndo) event.preventDefault()
-  })
-  // Esc로 닫을 때 온다. 브라우저가 묻지 않고 닫으면 `close`만 온다.
-  dom.addEventListener('cancel', () => close(false))
-  dom.addEventListener('close', () => close(false))
-
-  document.body.append(dom)
-  dom.showModal()
-  cancelButton.focus()
-
-  return { cancel: () => close(false) }
-}
-
-/** 창을 닫은 키를 계속 누르고 있어도, 초점이 돌아간 편집기에 이어서 입력되지 않게 한다. */
-function swallowRepeatedKey() {
-  const listener = new AbortController()
-  const options = { capture: true, signal: listener.signal }
-  window.addEventListener(
-    'keydown',
-    (event) => {
-      if (!event.repeat) {
-        listener.abort()
-        return
-      }
-      event.preventDefault()
-      event.stopPropagation()
-    },
-    options,
-  )
-  window.addEventListener('keyup', () => listener.abort(), options)
+  return { modal, addButton }
 }

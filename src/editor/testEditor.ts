@@ -229,8 +229,8 @@ export class TestEditor {
     return this.dialog()?.querySelector('p')?.textContent ?? null
   }
 
-  /** 지우기 전에 묻는 창의 버튼을 누른다. */
-  answer(label: '지우기' | '취소') {
+  /** 떠 있는 창의 버튼을 누른다. */
+  answer(label: '지우기' | '취소' | '복구하기' | '버리기') {
     const buttons = [...(this.dialog()?.querySelectorAll('button') ?? [])]
     const button = buttons.find(({ textContent }) => textContent === label)
     if (!button) throw new Error(`[${label}] 버튼이 없습니다.`)
