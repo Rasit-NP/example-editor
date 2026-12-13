@@ -239,7 +239,7 @@ describe('편집기 밖으로 복사하기', () => {
     const text = clipboard.getData('text/plain')
     const html = new DOMParser().parseFromString(clipboard.getData('text/html'), 'text/html')
     const paragraphs = [...html.querySelectorAll('p')].map(({ textContent }) => textContent)
-    expect(paragraphs.join('\n')).toBe(text)
+    expect(paragraphs.join('\r\n')).toBe(text)
     expect(html.body.textContent).toBe(paragraphs.join(''))
     return text
   }
@@ -247,7 +247,7 @@ describe('편집기 밖으로 복사하기', () => {
   it('통째로 선택한 예문은 다시 매기지 않고 지금의 번호로 담는다', () => {
     open('|', ...DOCUMENT)
     test.click('(2)')
-    expect(read(test.copy())).toBe('(2)\t가.\t둘 (1)\n\t나.\t셋')
+    expect(read(test.copy())).toBe('(2)\t가.\t둘 (1)\r\n\t나.\t셋')
     test.click('(3)')
     expect(read(test.copy())).toBe('(3)\t넷')
   })
@@ -262,7 +262,7 @@ describe('편집기 밖으로 복사하기', () => {
     open('본문 |[(1가)]은| 글', '(1) ', '가. 하나')
     expect(read(test.copy())).toBe('(1가)은')
     open('(1) 하|나', '(2) 둘', '가. 셋|')
-    expect(read(test.copy())).toBe('나\n(2)\t둘\n\t가.\t셋')
+    expect(read(test.copy())).toBe('나\r\n(2)\t둘\r\n\t가.\t셋')
     open('(1) |하나|')
     expect(read(test.copy())).toBe('하나')
   })
@@ -278,7 +278,7 @@ describe('편집기 밖으로 복사하기', () => {
   it('잘라낼 때는 지우기 전의 번호로 담는다', () => {
     open('|', '(1) 하나', '가. [(1가)]과 [(2)]', '(2) 둘')
     test.click('(1)')
-    expect(read(test.cut())).toBe('(1)\t하나\n\t가.\t(1가)과 (2)')
+    expect(read(test.cut())).toBe('(1)\t하나\r\n\t가.\t(1가)과 (2)')
   })
 })
 

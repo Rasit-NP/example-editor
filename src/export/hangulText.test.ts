@@ -46,7 +46,7 @@ describe('일반 텍스트', () => {
         '(2)\t피동문의 예',
         '\t가.\t밥이 먹혔다.',
         '(3)\t영희가 책을 읽었다.',
-      ].join('\n'),
+      ].join('\r\n'),
     )
   })
 
@@ -54,19 +54,19 @@ describe('일반 텍스트', () => {
     open('(1) 하나/둘', '가. 셋/넷//다섯', '(2) ', '가. 여섯/일곱|')
     expect(convert().text).toBe(
       ['(1)\t하나', '\t둘', '\t가.\t셋', '\t\t넷', '\t\t', '\t\t다섯', '(2)\t가.\t여섯', '\t\t일곱'].join(
-        '\n',
+        '\r\n',
       ),
     )
   })
 
   it('빈 문단은 빈 줄로, 글이 없는 예문과 하위 예문은 번호와 기호만 쓴다', () => {
     open('앞|', '', '(1) ', '(2) ', '가. ', '나. ', '')
-    expect(convert().text).toBe('앞\n\n(1)\t\n(2)\t가.\t\n\t나.\t\n')
+    expect(convert().text).toBe('앞\r\n\r\n(1)\t\r\n(2)\t가.\t\r\n\t나.\t\r\n')
   })
 
   it('오류 참조는 (??)로 쓴다', () => {
     open('[(9)]와 [(1)]|', '(1) [(1)]')
-    expect(convert().text).toBe('(??)와 (1)\n(1)\t(1)')
+    expect(convert().text).toBe('(??)와 (1)\r\n(1)\t(1)')
   })
 
   it('표기 설정을 따른다', () => {
@@ -80,8 +80,8 @@ describe('일반 텍스트', () => {
       subExampleReferenceFormat: '({n}-{s})',
     })
     const { text, html } = convert()
-    expect(text).toBe('예문 1, (1-b)\n<1>\ta)\t하나\n\tb)\t둘')
-    expect(paragraphs(html)).toEqual(text.split('\n'))
+    expect(text).toBe('예문 1, (1-b)\r\n<1>\ta)\t하나\r\n\tb)\t둘')
+    expect(paragraphs(html)).toEqual(text.split('\r\n'))
   })
 })
 
@@ -89,7 +89,7 @@ describe('HTML', () => {
   it('일반 텍스트와 같은 글을 한 줄에 한 문단으로 담는다', () => {
     open('문단|', '', '(1) 하나/둘', '가. [(1)]', '(2) ', '가. 셋', '(3) ')
     const { text, html } = convert()
-    expect(paragraphs(html)).toEqual(text.split('\n'))
+    expect(paragraphs(html)).toEqual(text.split('\r\n'))
   })
 
   it('탭과 이어진 공백이 합쳐지지 않게 하고, 빈 문단은 줄로 남긴다', () => {
@@ -111,8 +111,8 @@ describe('HTML', () => {
   it('비문 표시를 그대로 둔다', () => {
     open('(1) *철수가 **밥이|', '가. ?영희가', '나. #민수가')
     const { text, html } = convert()
-    expect(text).toBe('(1)\t*철수가 **밥이\n\t가.\t?영희가\n\t나.\t#민수가')
-    expect(paragraphs(html)).toEqual(text.split('\n'))
+    expect(text).toBe('(1)\t*철수가 **밥이\r\n\t가.\t?영희가\r\n\t나.\t#민수가')
+    expect(paragraphs(html)).toEqual(text.split('\r\n'))
   })
 
   it('굵게와 밑줄만 담고 글꼴과 크기는 정하지 않는다. 참조의 서식도 남는다', () => {

@@ -7,6 +7,9 @@ export interface HangulText {
   html: string
 }
 
+/** 일반 텍스트의 줄바꿈. Windows의 다른 프로그램이 줄을 알아보는 글자이고, 브라우저가 바꿔 주지 않는다. */
+const LINE_END = '\r\n'
+
 /** 한글에 들어갈 한 줄 */
 interface Line {
   /** 글보다 앞에 오는 번호와 기호. 자리만 비워 둘 때는 빈 글자다. 하나마다 뒤에 탭이 붙는다. */
@@ -21,7 +24,7 @@ interface Line {
 export function toHangulText(nodes: readonly ProseMirrorNode[], numbering: Numbering): HangulText {
   const lines = nodes.flatMap((node) => toLines(node, numbering))
   return {
-    text: lines.map((line) => writeText(line, numbering)).join('\n'),
+    text: lines.map((line) => writeText(line, numbering)).join(LINE_END),
     html: lines.map((line) => writeHtml(line, numbering)).join(''),
   }
 }

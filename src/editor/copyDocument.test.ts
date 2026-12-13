@@ -55,7 +55,7 @@ describe('[전체 복사]', () => {
   it('선택한 것과 상관없이 문서 전체를 복사하고 잠시 알린다', async () => {
     open('본문 |[(1가)]|은', '(1) ', '가. 하나', '(2) 둘')
     await copyAll()
-    expect(copied?.getData('text/plain')).toBe('본문 (1가)은\n(1)\t가.\t하나\n(2)\t둘')
+    expect(copied?.getData('text/plain')).toBe('본문 (1가)은\r\n(1)\t가.\t하나\r\n(2)\t둘')
     expect(copied?.getData('text/html')).toContain('(1)\t가.\t하나</p>')
     expect(status()).toBe('복사했습니다')
     expect(test.dialog()).toBeNull()
@@ -113,7 +113,7 @@ describe('[전체 복사]', () => {
 
     await copyAll()
     await answer('그대로 복사')
-    expect(copied?.getData('text/plain')).toBe('(??), (??)\n(1)\t하나')
+    expect(copied?.getData('text/plain')).toBe('(??), (??)\r\n(1)\t하나')
     expect(status()).toBe('복사했습니다')
   })
 
