@@ -20,6 +20,11 @@ function lineElements(): HTMLElement[] {
   return [...test.dom.querySelectorAll<HTMLElement>('p, [data-type="example-text"], .sub-example')]
 }
 
+/** 첫 하위 예문과 한 줄에 놓인 빈 예문의 글은 높이가 없다. */
+function heightOf(element: Element): number {
+  return element.matches('.sub-on-number-line [data-type="example-text"]') ? 0 : LINE
+}
+
 /** `index`번째 줄의 위쪽 끝. 줄이 끝난 뒤에는 마지막 줄의 아래쪽 끝이다. */
 function topOfLine(index: number): number {
   let top = TOP
@@ -29,7 +34,7 @@ function topOfLine(index: number): number {
     if (previousBlock && block !== previousBlock) top += MARGIN
     previousBlock = block
     if (i === index) return top
-    top += LINE
+    top += heightOf(element)
   }
   return top
 }
@@ -42,7 +47,7 @@ function measure(element: Element): DOMRect {
   const last = inside.at(-1)
   if (first === undefined || last === undefined) return new DOMRect()
   const top = topOfLine(first)
-  return new DOMRect(0, top, WIDTH, topOfLine(last) + LINE - top)
+  return new DOMRect(0, top, WIDTH, topOfLine(last) + heightOf(lines[last]!) - top)
 }
 
 beforeEach(() => {

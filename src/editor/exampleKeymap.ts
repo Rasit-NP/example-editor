@@ -12,9 +12,16 @@ import {
   insertParagraphAtEnd,
   insertParagraphAtStart,
   keepFocusInExample,
+  turnSubExampleIntoText,
+  turnTextIntoSubExample,
+} from './exampleCommands'
+import {
   moveAboveFirstExample,
   moveBelowLastExample,
-} from './exampleCommands'
+  moveDownAcrossNumberLine,
+  moveToEndOfNumberLine,
+  moveUpAcrossNumberLine,
+} from './exampleCursor'
 import {
   moveExampleDown,
   moveExampleUp,
@@ -28,15 +35,19 @@ const KEYS: Record<string, Command> = {
   'Shift-Enter': breakLineInExample,
   // 본문에서도 키를 받는다. 넘기면 Chrome이 문단을 나눈다.
   'Alt-Enter': chainCommands(addSubExample, () => true),
-  Tab: keepFocusInExample,
-  'Shift-Tab': keepFocusInExample,
+  Tab: chainCommands(turnTextIntoSubExample, keepFocusInExample),
+  'Shift-Tab': chainCommands(turnSubExampleIntoText, keepFocusInExample),
   Backspace: backspaceInExample,
   'Mod-Backspace': backspaceInExample,
   'Shift-Backspace': backspaceInExample,
   Delete: deleteBeforeExample,
   'Mod-Delete': deleteBeforeExample,
-  ArrowUp: moveAboveFirstExample,
-  ArrowDown: moveBelowLastExample,
+  ArrowUp: chainCommands(moveAboveFirstExample, moveUpAcrossNumberLine(false)),
+  ArrowDown: chainCommands(moveBelowLastExample, moveDownAcrossNumberLine(false)),
+  'Shift-ArrowUp': moveUpAcrossNumberLine(true),
+  'Shift-ArrowDown': moveDownAcrossNumberLine(true),
+  End: moveToEndOfNumberLine(false),
+  'Shift-End': moveToEndOfNumberLine(true),
   'Alt-ArrowUp': moveSubExampleUp,
   'Alt-ArrowDown': moveSubExampleDown,
   'Alt-Shift-ArrowUp': moveExampleUp,

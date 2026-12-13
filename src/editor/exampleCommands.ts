@@ -1,6 +1,6 @@
 import { getNodeType } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
-import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model'
+import { Fragment, Slice, type Node as ProseMirrorNode, type ResolvedPos } from '@tiptap/pm/model'
 import {
   Selection,
   TextSelection,
@@ -8,6 +8,7 @@ import {
   type EditorState,
   type Transaction,
 } from '@tiptap/pm/state'
+import { ReplaceAroundStep } from '@tiptap/pm/transform'
 import { createId } from './exampleIds'
 
 /** 예문 안의 커서 위치 */
@@ -44,6 +45,11 @@ export function isExample(node: ProseMirrorNode | null | undefined): boolean {
 
 export function isSubExample(node: ProseMirrorNode): boolean {
   return node.type.name === 'subExample'
+}
+
+/** 예문의 글이 비어 있어서 번호와 첫 하위 예문이 한 줄에 놓이는 예문인지 본다. */
+export function hasSubOnNumberLine(example: ProseMirrorNode): boolean {
+  return example.childCount > 1 && example.child(0).content.size === 0
 }
 
 function isEmptyParagraph(node: ProseMirrorNode | null | undefined): boolean {
@@ -100,7 +106,52 @@ export const addSubExample: Command = (state, dispatch) => {
   return true
 }
 
-/** 예문 안의 Tab과 Shift+Tab은 아무것도 바꾸지 않고, 키만 받아서 초점이 편집기 밖으로 나가지 않게 한다. */
+/** Tab: 하위 예문이 없는 예문의 글을 첫 하위 예문으로 바꾼다. 예문의 글은 비워서 남긴다. */
+export const turnTextIntoSubExample: Command = (state, dispatch) => {
+  const place = findPlaceOfSelection(state.selection)
+  if (!place || place.example.childCount > 1) return false
+
+  const exampleText = getNodeType('exampleText', state.schema).create()
+  dispatch?.(rewrapContent(state, place, [exampleText, createSubExample(state)]))
+  return true
+}
+
+/** Shift+Tab: 예문의 글이 비어 있고 하위 예문이 하나뿐이면, 그 하위 예문의 글을 예문의 글로 되돌린다. */
+export const turnSubExampleIntoText: Command = (state, dispatch) => {
+  const place = findPlaceOfSelection(state.selection)
+  if (!place || !isSubExample(place.block) || place.example.childCount > 2) return false
+  if (place.example.child(0).content.size > 0) return false
+
+  dispatch?.(rewrapContent(state, place, [getNodeType('exampleText', state.schema).create()]))
+  return true
+}
+
+/** 선택한 글이 예문의 글이나 하위 예문 하나 안에 있으면 그 자리를 찾는다. */
+function findPlaceOfSelection({ $from, $to }: Selection): PlaceInExample | null {
+  return $from.sameParent($to) ? findPlaceInExample($from) : null
+}
+
+/**
+ * 커서가 있는 글만 남기고 예문의 내용을 `blocks`로 바꾼다. 글은 빈 `blocks`의 마지막 블록에 들어간다.
+ * 글을 지웠다가 다시 넣지 않고 감싸는 것만 바꾸므로 글, 서식, 커서와 선택한 자리가 그대로 남는다.
+ */
+function rewrapContent(
+  state: EditorState,
+  { example, examplePos, block, blockPos }: PlaceInExample,
+  blocks: readonly ProseMirrorNode[],
+): Transaction {
+  const slice = new Slice(Fragment.from(blocks), 0, 0)
+  const start = examplePos + 1
+  const end = start + example.content.size
+  const textStart = blockPos + 1
+  const textEnd = textStart + block.content.size
+  return startAction(state)
+    .step(new ReplaceAroundStep(start, end, textStart, textEnd, slice, slice.size - 1))
+    .setStoredMarks(state.storedMarks)
+    .scrollIntoView()
+}
+
+/** Tab과 Shift+Tab으로 바꿀 것이 없는 예문에서도 키를 받아서 초점이 편집기 밖으로 나가지 않게 한다. */
 export const keepFocusInExample: Command = (state) => touchesExample(state.selection)
 
 /** Enter: 다음 하위 예문을 만들거나, 예문 아래의 일반 문단으로 나온다. */
@@ -251,23 +302,4 @@ export const insertParagraphAtEnd: Command = (state, dispatch) => {
 function insertParagraphAt(pos: number, state: EditorState, dispatch: (tr: Transaction) => void) {
   const tr = startAction(state).insert(pos, getNodeType('paragraph', state.schema).create())
   dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView())
-}
-
-/** ↑: 문서 맨 앞 예문의 첫 줄에서 누르면 그 위에 문단을 만든다. */
-export const moveAboveFirstExample: Command = (state, dispatch, view) => {
-  const { $from, empty } = state.selection
-  const place = findPlaceInExample($from)
-  if (!empty || !place || place.examplePos > 0 || place.blockIndex > 0) return false
-  if (!view?.endOfTextblock('up')) return false
-  return insertParagraphAtStart(state, dispatch)
-}
-
-/** ↓: 문서 맨 끝 예문의 마지막 줄에서 누르면 그 아래에 문단을 만든다. */
-export const moveBelowLastExample: Command = (state, dispatch, view) => {
-  const { $from, empty } = state.selection
-  const place = findPlaceInExample($from)
-  if (!empty || !place || place.blockIndex < place.example.childCount - 1) return false
-  if (place.examplePos + place.example.nodeSize < state.doc.content.size) return false
-  if (!view?.endOfTextblock('down')) return false
-  return insertParagraphAtEnd(state, dispatch)
 }

@@ -28,7 +28,7 @@ function paragraphs(html: string): string[] {
 afterEach(() => test.destroy())
 
 describe('일반 텍스트', () => {
-  it('번호, 기호, 참조를 글자로 쓰고 탭으로 띄운다', () => {
+  it('예문은 한 탭, 하위 예문은 두 탭 들여 쓰고 번호 뒤는 탭, 기호 뒤는 공백으로 띄운다', () => {
     open(
       '본문에서 [(1나)]는 …|',
       '(1) ',
@@ -41,32 +41,39 @@ describe('일반 텍스트', () => {
     expect(convert().text).toBe(
       [
         '본문에서 (1나)는 …',
-        '(1)\t가.\t철수가 밥을 먹었다.',
-        '\t나.\t밥이 철수에게 먹혔다.',
-        '(2)\t피동문의 예',
-        '\t가.\t밥이 먹혔다.',
-        '(3)\t영희가 책을 읽었다.',
+        '\t(1)\t가. 철수가 밥을 먹었다.',
+        '\t\t나. 밥이 철수에게 먹혔다.',
+        '\t(2)\t피동문의 예',
+        '\t\t가. 밥이 먹혔다.',
+        '\t(3)\t영희가 책을 읽었다.',
       ].join('\r\n'),
     )
   })
 
-  it('예문 안에서 바꾼 줄은 글이 시작하는 자리까지 탭을 넣는다', () => {
+  it('예문과 하위 예문 안에서 바꾼 줄은 탭 두 개로 시작한다', () => {
     open('(1) 하나/둘', '가. 셋/넷//다섯', '(2) ', '가. 여섯/일곱|')
     expect(convert().text).toBe(
-      ['(1)\t하나', '\t둘', '\t가.\t셋', '\t\t넷', '\t\t', '\t\t다섯', '(2)\t가.\t여섯', '\t\t일곱'].join(
-        '\r\n',
-      ),
+      [
+        '\t(1)\t하나',
+        '\t\t둘',
+        '\t\t가. 셋',
+        '\t\t넷',
+        '\t\t',
+        '\t\t다섯',
+        '\t(2)\t가. 여섯',
+        '\t\t일곱',
+      ].join('\r\n'),
     )
   })
 
   it('빈 문단은 빈 줄로, 글이 없는 예문과 하위 예문은 번호와 기호만 쓴다', () => {
     open('앞|', '', '(1) ', '(2) ', '가. ', '나. ', '')
-    expect(convert().text).toBe('앞\r\n\r\n(1)\t\r\n(2)\t가.\t\r\n\t나.\t\r\n')
+    expect(convert().text).toBe('앞\r\n\r\n\t(1)\t\r\n\t(2)\t가. \r\n\t\t나. \r\n')
   })
 
   it('오류 참조는 (??)로 쓴다', () => {
     open('[(9)]와 [(1)]|', '(1) [(1)]')
-    expect(convert().text).toBe('(??)와 (1)\r\n(1)\t(1)')
+    expect(convert().text).toBe('(??)와 (1)\r\n\t(1)\t(1)')
   })
 
   it('표기 설정을 따른다', () => {
@@ -80,7 +87,7 @@ describe('일반 텍스트', () => {
       subExampleReferenceFormat: '({n}-{s})',
     })
     const { text, html } = convert()
-    expect(text).toBe('예문 1, (1-b)\r\n<1>\ta)\t하나\r\n\tb)\t둘')
+    expect(text).toBe('예문 1, (1-b)\r\n\t<1>\ta) 하나\r\n\t\tb) 둘')
     expect(paragraphs(html)).toEqual(text.split('\r\n'))
   })
 })
@@ -95,7 +102,7 @@ describe('HTML', () => {
   it('탭과 이어진 공백이 합쳐지지 않게 하고, 빈 문단은 줄로 남긴다', () => {
     open('(1) 하나  둘|', '')
     expect(convert().html).toBe(
-      '<p style="white-space: pre-wrap">(1)\t하나  둘</p><p style="white-space: pre-wrap"><br></p>',
+      '<p style="white-space: pre-wrap">\t(1)\t하나  둘</p><p style="white-space: pre-wrap"><br></p>',
     )
   })
 
@@ -111,7 +118,7 @@ describe('HTML', () => {
   it('비문 표시를 그대로 둔다', () => {
     open('(1) *철수가 **밥이|', '가. ?영희가', '나. #민수가')
     const { text, html } = convert()
-    expect(text).toBe('(1)\t*철수가 **밥이\r\n\t가.\t?영희가\r\n\t나.\t#민수가')
+    expect(text).toBe('\t(1)\t*철수가 **밥이\r\n\t\t가. ?영희가\r\n\t\t나. #민수가')
     expect(paragraphs(html)).toEqual(text.split('\r\n'))
   })
 
@@ -125,7 +132,7 @@ describe('HTML', () => {
       const texts = [...body.querySelectorAll(tag)].map(({ textContent }) => textContent)
       expect(texts).toEqual(['나', '(1)', '다'])
     }
-    expect(paragraphs(html)).toEqual(['(1)\t앞나(1)', '\t다뒤'])
+    expect(paragraphs(html)).toEqual(['\t(1)\t앞나(1)', '\t\t다뒤'])
     expect(html).not.toMatch(/font|size|class|data-/)
   })
 })

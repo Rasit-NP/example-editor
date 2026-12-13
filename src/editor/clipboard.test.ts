@@ -247,24 +247,26 @@ describe('편집기 밖으로 복사하기', () => {
   it('통째로 선택한 예문은 다시 매기지 않고 지금의 번호로 담는다', () => {
     open('|', ...DOCUMENT)
     test.click('(2)')
-    expect(read(test.copy())).toBe('(2)\t가.\t둘 (1)\r\n\t나.\t셋')
+    expect(read(test.copy())).toBe('\t(2)\t가. 둘 (1)\r\n\t\t나. 셋')
     test.click('(3)')
-    expect(read(test.copy())).toBe('(3)\t넷')
+    expect(read(test.copy())).toBe('\t(3)\t넷')
   })
 
   it('하위 예문 하나는 지금의 기호로 담는다', () => {
     open('|', ...DOCUMENT)
     test.click('나.')
-    expect(read(test.copy())).toBe('\t나.\t셋')
+    expect(read(test.copy())).toBe('\t\t나. 셋')
   })
 
   it('글의 일부만 선택하면 번호 없이 글만, 그 안의 참조는 글자로 담는다', () => {
     open('본문 |[(1가)]은| 글', '(1) ', '가. 하나')
     expect(read(test.copy())).toBe('(1가)은')
     open('(1) 하|나', '(2) 둘', '가. 셋|')
-    expect(read(test.copy())).toBe('나\r\n(2)\t둘\r\n\t가.\t셋')
+    expect(read(test.copy())).toBe('나\r\n\t(2)\t둘\r\n\t\t가. 셋')
     open('(1) |하나|')
     expect(read(test.copy())).toBe('하나')
+    open('(1) ', '가. 하|나/둘|')
+    expect(read(test.copy())).toBe('나\r\n둘')
   })
 
   it('참조 하나만 선택해도 글자로 담고, 오류 참조는 묻지 않고 (??)로 담는다', () => {
@@ -278,7 +280,7 @@ describe('편집기 밖으로 복사하기', () => {
   it('잘라낼 때는 지우기 전의 번호로 담는다', () => {
     open('|', '(1) 하나', '가. [(1가)]과 [(2)]', '(2) 둘')
     test.click('(1)')
-    expect(read(test.cut())).toBe('(1)\t하나\r\n\t가.\t(1가)과 (2)')
+    expect(read(test.cut())).toBe('\t(1)\t하나\r\n\t\t가. (1가)과 (2)')
   })
 })
 
@@ -774,7 +776,7 @@ describe('편집기 밖의 글', () => {
     const plain = test.copy().getData('text/plain')
     test.putCursor('문단')
     test.paste(plain)
-    expect(test.lines()).toEqual(['(1) 하나', '가. 둘', '문단(1)\t하나', '\t가.\t둘|'])
+    expect(test.lines()).toEqual(['(1) 하나', '가. 둘', '문단\t(1)\t하나', '\t\t가. 둘|'])
     expect(test.ids()).toHaveLength(2)
   })
 
