@@ -104,6 +104,9 @@ body {
 
 #editor .example-marker,
 #editor .sub-example-marker {
+  /* 설정에서 긴 형식을 골라도 번호와 글이 붙지 않게 한다. */
+  box-sizing: border-box;
+  padding-right: 0.25em;
   /* 글이 여러 줄이어도 번호가 있는 곳만 끄는 손잡이가 되게 한다. */
   align-self: flex-start;
   cursor: grab;
@@ -251,8 +254,9 @@ body {
   color: #666;
 }
 
-/* 예문을 지우기 전에 묻는 창 */
-.confirm-dialog {
+/* 예문을 지우기 전에 묻는 창과 설정 창 */
+.confirm-dialog,
+.settings-dialog {
   box-sizing: border-box;
   width: 400px;
   max-width: calc(100vw - 32px);
@@ -279,7 +283,8 @@ body {
   gap: 8px;
 }
 
-.confirm-dialog button {
+.confirm-dialog button,
+.settings-dialog button {
   padding: 4px 16px;
   border: 1px solid #bbb;
   border-radius: 4px;
@@ -290,7 +295,8 @@ body {
   cursor: pointer;
 }
 
-.confirm-dialog button:hover {
+.confirm-dialog button:hover,
+.settings-dialog button:hover {
   background: #f0f0f0;
 }
 
@@ -308,4 +314,74 @@ body {
 .confirm-dialog button:focus {
   outline: 2px solid #1a73e8;
   outline-offset: 2px;
+}
+
+.settings-dialog {
+  width: 520px;
+}
+
+/* 설정을 바꾸는 동안 뒤의 문서가 바뀌는 것이 보이게 옅게 가린다. */
+.settings-dialog::backdrop {
+  background: rgb(0 0 0 / 12%);
+}
+
+.settings-dialog h2 {
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+
+.settings-row {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 4px 12px;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.settings-dialog [hidden] {
+  display: none;
+}
+
+.settings-dialog select,
+.settings-dialog input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.settings-dialog select:focus,
+.settings-dialog input:focus {
+  border-color: #1a73e8;
+  outline: none;
+}
+
+.settings-dialog input[aria-invalid='true'] {
+  border-color: #c5221f;
+}
+
+.settings-custom {
+  grid-column: 2;
+}
+
+.settings-dialog p {
+  margin: 4px 0 0;
+  color: #666;
+  font-size: 13px;
+}
+
+.settings-dialog p.invalid {
+  color: #c5221f;
+}
+
+.settings-buttons {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
 }
