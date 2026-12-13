@@ -10,10 +10,13 @@ export interface HangulText {
 /** 일반 텍스트의 줄바꿈. Windows의 다른 프로그램이 줄을 알아보는 글자이고, 브라우저가 바꿔 주지 않는다. */
 const LINE_END = '\r\n'
 
+/** 본문에서 하위 예문까지 들여 쓰는 탭. 예문과 하위 예문 안에서 바꾼 줄도 이 자리에서 시작한다. */
+const SUB_EXAMPLE_INDENT = '\t\t'
+
 /** 한글에 들어갈 한 줄 */
 interface Line {
-  /** 글보다 앞에 오는 번호와 기호. 자리만 비워 둘 때는 빈 글자다. 하나마다 뒤에 탭이 붙는다. */
-  markers: readonly string[]
+  /** 글보다 앞에 오는 탭, 번호, 기호 */
+  prefix: string
   content: readonly ProseMirrorNode[]
 }
 
@@ -29,58 +32,69 @@ export function toHangulText(nodes: readonly ProseMirrorNode[], numbering: Numbe
   }
 }
 
-/** 줄을 나누고 번호와 기호를 놓을 자리를 정한다. 한글에서 쓸 형식을 바꾸려면 여기를 고친다. */
+/** 줄을 나누고 탭, 번호, 기호를 놓는다. 한글에서 쓸 형식을 바꾸려면 여기를 고친다. */
 function toLines(node: ProseMirrorNode, numbering: Numbering): Line[] {
-  const marker = numbering.get(node.attrs.id)?.displayText ?? ''
   switch (node.type.name) {
     case 'example': {
       const [text, ...subExamples] = node.children
-      const lines = subExamples.flatMap((subExample) => toLines(subExample, numbering))
-      const [first, ...rest] = lines
+      const numberPrefix = `\t${getMarker(node, numbering)}\t`
       // 예문의 글이 비어 있으면 첫 하위 예문을 번호와 한 줄에 둔다.
-      if (first && text!.content.size === 0) {
-        return [{ ...first, markers: [marker, ...first.markers.slice(1)] }, ...rest]
-      }
-      return [...splitLines(text!, [marker]), ...lines]
+      const sharesLine = text!.content.size === 0 && subExamples.length > 0
+      return [
+        ...(sharesLine ? [] : splitLines(text!, numberPrefix, SUB_EXAMPLE_INDENT)),
+        ...subExamples.flatMap((subExample, index) =>
+          toSubExampleLines(
+            subExample,
+            numbering,
+            sharesLine && index === 0 ? numberPrefix : SUB_EXAMPLE_INDENT,
+          ),
+        ),
+      ]
     }
     case 'subExample':
-      return splitLines(node, ['', marker])
+      return toSubExampleLines(node, numbering, SUB_EXAMPLE_INDENT)
     default:
-      return splitLines(node, [])
+      return splitLines(node, '', '')
   }
 }
 
-/** 줄바꿈에서 줄을 나눈다. 둘째 줄부터는 번호와 기호의 자리를 비워 글이 시작하는 자리를 맞춘다. */
-function splitLines(block: ProseMirrorNode, markers: readonly string[]): Line[] {
+/** `before`는 기호보다 앞에 오는 것이다. */
+function toSubExampleLines(node: ProseMirrorNode, numbering: Numbering, before: string): Line[] {
+  return splitLines(node, `${before}${getMarker(node, numbering)} `, SUB_EXAMPLE_INDENT)
+}
+
+/** 줄바꿈에서 줄을 나눈다. 첫 줄은 `first`로, 둘째 줄부터는 `rest`로 시작한다. */
+function splitLines(block: ProseMirrorNode, first: string, rest: string): Line[] {
   const contents: ProseMirrorNode[][] = [[]]
   for (const child of block.children) {
     if (child.type.name === 'hardBreak') contents.push([])
     else contents.at(-1)!.push(child)
   }
   return contents.map((content, index) => ({
-    markers: index === 0 ? markers : markers.map(() => ''),
+    prefix: index === 0 ? first : rest,
     content,
   }))
 }
 
-function writeText({ markers, content }: Line, numbering: Numbering): string {
-  return writeMarkers(markers) + content.map((node) => getText(node, numbering)).join('')
+/** 번호나 기호 */
+function getMarker(node: ProseMirrorNode, numbering: Numbering): string {
+  return numbering.get(node.attrs.id)?.displayText ?? ''
 }
 
-function writeHtml({ markers, content }: Line, numbering: Numbering): string {
+function writeText({ prefix, content }: Line, numbering: Numbering): string {
+  return prefix + content.map((node) => getText(node, numbering)).join('')
+}
+
+function writeHtml({ prefix, content }: Line, numbering: Numbering): string {
   const inline = content.map((node) => {
     let html = escapeHtml(getText(node, numbering))
     if (node.marks.some(({ type }) => type.name === 'underline')) html = `<u>${html}</u>`
     if (node.marks.some(({ type }) => type.name === 'bold')) html = `<b>${html}</b>`
     return html
   })
-  const html = escapeHtml(writeMarkers(markers)) + inline.join('')
+  const html = escapeHtml(prefix) + inline.join('')
   // HTML은 탭과 이어진 공백을 하나로 합치고 빈 문단을 없애므로, 그대로 남게 한다.
   return `<p style="white-space: pre-wrap">${html || '<br>'}</p>`
-}
-
-function writeMarkers(markers: readonly string[]): string {
-  return markers.map((marker) => `${marker}\t`).join('')
 }
 
 function getText(node: ProseMirrorNode, numbering: Numbering): string {

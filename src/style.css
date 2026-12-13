@@ -128,23 +128,24 @@ body {
   margin: 0 0 0.5em;
 }
 
-/* 번호와 글을 나란히 두어, 여러 줄이 되어도 글이 번호 아래로 들어가지 않는다. */
+/*
+ * 예문은 본문보다 한 탭, 하위 예문은 예문보다 한 탭 들여 쓴다. 번호 뒤의 탭이 하위 예문의 자리까지 간다.
+ * 번호와 글을 나란히 두어, 여러 줄이 되어도 글이 번호나 기호 아래로 들어가지 않고, 번호가 길어도 하위 예문의
+ * 기호가 서로 맞는다.
+ */
 #editor .example,
 #editor .sub-example {
   display: flex;
 }
 
 #editor .example {
-  margin: 0 0 0.5em;
-}
-
-#editor .sub-example {
-  padding-left: 1em;
+  --tab: 2.75em;
+  margin: 0 0 0.5em var(--tab);
 }
 
 #editor .example-marker {
   flex: none;
-  min-width: 2.75em;
+  min-width: var(--tab);
 }
 
 #editor .sub-example-marker {
@@ -167,6 +168,14 @@ body {
 #editor .sub-example-content {
   flex: 1;
   min-width: 0;
+}
+
+/*
+ * 예문의 글이 비어 있으면 첫 하위 예문을 번호와 한 줄에 둔다.
+ * 예문의 글은 높이만 없애고 남겨서, 커서가 기호 바로 앞에 보이고 글을 쓸 수 있게 한다.
+ */
+#editor .example.sub-on-number-line [data-type='example-text'] {
+  height: 0;
 }
 
 #editor .reference {
