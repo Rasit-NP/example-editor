@@ -31,6 +31,28 @@ export function openConfirmDialog({
   return { cancel: modal.close }
 }
 
+interface ChoiceOptions {
+  label: string
+  message: string
+  /** 눈에 띄게 하고 처음부터 초점을 둘 안전한 쪽의 버튼 */
+  acceptLabel: string
+  rejectLabel: string
+  onClose: (accepted: boolean) => void
+}
+
+/** 둘 가운데 하나를 반드시 고르게 한다. 고르지 않고 Esc로 닫으면 다시 묻는다. */
+export function openChoiceDialog(options: ChoiceOptions) {
+  let accepted: boolean | null = null
+  const { addButton } = openMessage(options.label, options.message, () => {
+    if (accepted === null) openChoiceDialog(options)
+    else options.onClose(accepted)
+  })
+  const accept = addButton(options.acceptLabel, () => (accepted = true))
+  accept.className = 'primary'
+  addButton(options.rejectLabel, () => (accepted = false))
+  accept.focus()
+}
+
 /** 알리기만 하는 창을 띄운다. [확인]이나 Esc로 닫는다. */
 export function openNoticeDialog(label: string, message: string, onClose: () => void) {
   const { addButton } = openMessage(label, message, onClose)
