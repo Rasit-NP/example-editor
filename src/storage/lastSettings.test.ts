@@ -1,0 +1,44 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
+import { loadLastSettings, saveLastSettings } from './lastSettings'
+
+const custom: NumberingSettings = {
+  ...DEFAULT_NUMBERING_SETTINGS,
+  labelScheme: 'consonant',
+  subExampleReferenceFormat: '({n}){s}',
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  localStorage.clear()
+})
+
+describe('마지막으로 고른 설정', () => {
+  it('고른 적이 없으면 기본값이다', () => {
+    expect(loadLastSettings()).toEqual(DEFAULT_NUMBERING_SETTINGS)
+  })
+
+  it('남긴 설정을 다시 읽는다', () => {
+    saveLastSettings(custom)
+    expect(loadLastSettings()).toEqual(custom)
+  })
+
+  it.each(['{', '1', JSON.stringify({ ...custom, exampleFormat: '()' })])(
+    '남은 값이 %s이면 기본값이다',
+    (broken) => {
+      saveLastSettings(custom)
+      localStorage.setItem(localStorage.key(0)!, broken)
+      expect(loadLastSettings()).toEqual(DEFAULT_NUMBERING_SETTINGS)
+    },
+  )
+
+  it('브라우저가 저장소를 막아도 오류 없이 기본값을 쓴다', () => {
+    const block = () => {
+      throw new DOMException('막힘', 'SecurityError')
+    }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(block)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(block)
+    expect(() => saveLastSettings(custom)).not.toThrow()
+    expect(loadLastSettings()).toEqual(DEFAULT_NUMBERING_SETTINGS)
+  })
+})
