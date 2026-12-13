@@ -351,6 +351,16 @@ body {
   background: #a50e0e;
 }
 
+.confirm-dialog button.primary {
+  border-color: #1a73e8;
+  background: #1a73e8;
+  color: #fff;
+}
+
+.confirm-dialog button.primary:hover {
+  background: #1558b0;
+}
+
 /* 마우스로 띄웠을 때도 어느 버튼에 초점이 있는지 보이게 한다. */
 .confirm-dialog button:focus {
   outline: 2px solid #1a73e8;

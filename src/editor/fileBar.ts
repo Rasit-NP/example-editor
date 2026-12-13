@@ -61,8 +61,8 @@ export function createFileBar(
       const command = findCommand(event)
       if (!command) return
       event.preventDefault()
-      // 창이 떠 있는 동안에는 창 밖의 일을 하지 않는다.
-      const isBlocked = event.repeat || document.querySelector('dialog[open]') !== null
+      // 창이 떠 있거나 복구본을 찾느라 화면을 막아 둔 동안에는 창 밖의 일을 하지 않는다.
+      const isBlocked = event.repeat || document.querySelector('dialog[open], [inert]') !== null
       if (!isBlocked) run(command)
     },
     { capture: true, signal },
