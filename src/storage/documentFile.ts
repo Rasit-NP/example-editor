@@ -47,6 +47,12 @@ export interface DocumentFile {
   open: () => Promise<void>
   save: () => Promise<void>
   saveAs: () => Promise<void>
+  /**
+   * 파일에 저장하지 못하고 남은 문서를 저장하지 않은 변경으로 되살린다. 파일은 읽거나 쓰지 않는다.
+   * 읽을 수 없는 글이면 `DocumentFormatError`를 던지고 지금 문서를 그대로 둔다.
+   * `file`은 그 문서를 쓰던 파일이다. 저장할 때 그 파일이 마지막으로 본 것과 다르면 묻는다.
+   */
+  restore: (text: string, file: Readonly<OpenedFile> | null) => void
 }
 
 const NEW_FILE_NAME = `새 문서${FILE_EXTENSION}`
@@ -118,25 +124,22 @@ export function createDocumentFile(
       if (!ref) return
       name = ref.name
       const { text, modifiedAt } = await files.read(ref)
-      const stored = parseDocument(text)
-      const read = readDocument(editor.schema, stored.document)
-      if (!read) throw new DocumentFormatError('파일에 읽을 수 없는 내용이 있습니다.')
+      const { content, renewedIds, hasSettings } = readContent(editor, text)
       if (!(await canDiscard())) return
 
-      const isRepaired = read.renewedIds > 0 || stored.settings === null
-      const settings = stored.settings ?? DEFAULT_NUMBERING_SETTINGS
-      replaceContent(editor, { doc: read.doc, settings })
+      const isRepaired = renewedIds > 0 || !hasSettings
+      replaceContent(editor, content)
       file = { ref, text, savedAt: modifiedAt }
       saved = isRepaired ? null : getContent(editor)
       notifyChange()
 
       const repairs: string[] = []
-      if (read.renewedIds > 0) {
+      if (renewedIds > 0) {
         repairs.push(
-          `서로 구별할 수 없는 예문이나 하위 예문이 ${read.renewedIds}개 있어서 구별되게 고쳤습니다. 글은 그대로이지만, 참조가 맞는 예문을 가리키는지 확인해 주세요.`,
+          `서로 구별할 수 없는 예문이나 하위 예문이 ${renewedIds}개 있어서 구별되게 고쳤습니다. 글은 그대로이지만, 참조가 맞는 예문을 가리키는지 확인해 주세요.`,
         )
       }
-      if (stored.settings === null) {
+      if (!hasSettings) {
         repairs.push('번호와 참조의 표기 설정을 읽을 수 없어서 기본 설정으로 열었습니다.')
       }
       if (isRepaired) await prompts.notify([`'${name}' 파일을 열었습니다.`, ...repairs].join('\n'))
@@ -225,6 +228,28 @@ export function createDocumentFile(
       return run(() => save(false))
     },
     saveAs: () => run(() => save(true)),
+    restore: (text, restoredFile) => {
+      const { content } = readContent(editor, text)
+      replaceContent(editor, content)
+      file = restoredFile
+      saved = null
+      notifyChange()
+    },
+  }
+}
+
+/** 파일에 적힌 글을 문서로 읽는다. 구별할 수 없는 id와 읽을 수 없는 설정은 고치고 알린다. */
+function readContent(
+  editor: Editor,
+  text: string | null,
+): { content: DocumentContent; renewedIds: number; hasSettings: boolean } {
+  const { document, settings } = parseDocument(text)
+  const read = readDocument(editor.schema, document)
+  if (!read) throw new DocumentFormatError('파일에 읽을 수 없는 내용이 있습니다.')
+  return {
+    content: { doc: read.doc, settings: settings ?? DEFAULT_NUMBERING_SETTINGS },
+    renewedIds: read.renewedIds,
+    hasSettings: settings !== null,
   }
 }
 
