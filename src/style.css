@@ -130,40 +130,44 @@ body {
 
 /*
  * 예문은 본문보다 한 탭, 하위 예문은 예문보다 한 탭 들여 쓴다. 번호 뒤의 탭이 하위 예문의 자리까지 간다.
- * 번호와 글을 나란히 두어, 여러 줄이 되어도 글이 번호 아래로 들어가지 않고, 번호가 길어도 하위 예문의 기호가
- * 서로 맞는다.
+ * 번호와 글을 나란히 두어, 여러 줄이 되어도 글이 번호나 기호 아래로 들어가지 않고, 번호가 길어도 하위 예문의
+ * 기호가 서로 맞는다.
  */
+#editor .example,
+#editor .sub-example {
+  display: flex;
+}
+
 #editor .example {
   --tab: 2.75em;
-  display: flex;
   margin: 0 0 0.5em var(--tab);
 }
 
 #editor .example-marker {
   flex: none;
-  box-sizing: border-box;
   min-width: var(--tab);
-  /* 설정에서 긴 형식을 골라도 번호와 글이 붙지 않게 한다. */
-  padding-right: 0.25em;
-  /* 글이 여러 줄이어도 번호가 있는 곳만 끄는 손잡이가 되게 한다. */
-  align-self: flex-start;
 }
 
-#editor .example-content {
-  flex: 1;
-  min-width: 0;
-}
-
-/* 기호 뒤는 공백 한 칸이고, 둘째 줄부터는 기호와 같은 자리에서 시작한다. */
 #editor .sub-example-marker {
-  float: left;
-  padding-right: 0.3em;
+  flex: none;
+  min-width: 1.75em;
 }
 
 #editor .example-marker,
 #editor .sub-example-marker {
+  /* 설정에서 긴 형식을 골라도 번호와 글이 붙지 않게 한다. */
+  box-sizing: border-box;
+  padding-right: 0.25em;
+  /* 글이 여러 줄이어도 번호가 있는 곳만 끄는 손잡이가 되게 한다. */
+  align-self: flex-start;
   cursor: grab;
   user-select: none;
+}
+
+#editor .example-content,
+#editor .sub-example-content {
+  flex: 1;
+  min-width: 0;
 }
 
 /*
