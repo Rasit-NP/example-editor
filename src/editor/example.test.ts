@@ -122,19 +122,102 @@ describe('하위 예문 추가 (Alt+Enter)', () => {
   })
 })
 
-describe('예문과 하위 예문의 Tab, Shift+Tab', () => {
+describe('예문의 글과 첫 하위 예문 바꾸기 (Tab, Shift+Tab)', () => {
   it.each([
-    ['예문', ['(1) 예|문']],
-    ['빈 예문', ['(1) |']],
-    ['하위 예문이 있는 예문', ['(1) 예|문', '가. 하나']],
-    ['하위 예문', ['(1) ', '가. 하|나']],
+    ['글의 가운데', ['(1) 철수가| 먹었다/정말'], ['(1) ', '가. 철수가| 먹었다/정말']],
+    ['글의 처음', ['(1) |하나', '(2) 둘'], ['(1) ', '가. |하나', '(2) 둘']],
+    ['글의 끝', ['문단', '(1) 하나/|'], ['문단', '(1) ', '가. 하나/|']],
+    ['글을 선택한 예문', ['(1) 앞|가운데|뒤'], ['(1) ', '가. 앞|가운데|뒤']],
+    ['글을 모두 선택한 예문', ['(1) |하나|'], ['(1) ', '가. |하나|']],
+    ['빈 예문', ['(1) |'], ['(1) ', '가. |']],
+  ])('%s에서 Tab은 글을 첫 하위 예문으로, Shift+Tab은 다시 예문의 글로 바꾼다', (_name, text, sub) => {
+    open(...text)
+    const ids = test.ids()
+    expectAction(() => expect(test.press('Tab')).toBe(true), ...sub)
+    // 하위 예문의 id만 새로 생긴다.
+    const added = test.ids().filter((id) => !ids.includes(id))
+    expect(added).toHaveLength(1)
+    expect(test.ids().filter((id) => id !== added[0])).toEqual(ids)
+
+    test.destroy()
+    open(...text)
+    const { doc, selection } = test.editor.state
+    test.press('Tab')
+    test.press('Tab', SHIFT)
+    expect(test.lines()).toEqual(text)
+    expect(test.editor.state.doc.eq(doc)).toBe(true)
+    expect(test.editor.state.selection.toJSON()).toEqual(selection.toJSON())
+  })
+
+  it.each([
+    ['글의 가운데', ['(1) ', '가. 하|나/둘'], ['(1) 하|나/둘']],
+    ['선택한 글', ['(1) ', '가. |하나|', '문단'], ['(1) |하나|', '문단']],
+    ['빈 하위 예문', ['(1) ', '가. |'], ['(1) |']],
+  ])('%s에서 Shift+Tab을 눌러도 커서와 선택한 자리를 지킨다', (_name, before, after) => {
+    open(...before)
+    const [exampleId] = test.ids()
+    expectAction(() => expect(test.press('Tab', SHIFT)).toBe(true), ...after)
+    expect(test.ids()).toEqual([exampleId])
+  })
+
+  it('거꾸로 끌어서 선택한 방향도 지킨다', () => {
+    open('(1) 하나둘')
+    test.editor.view.dispatch(
+      test.editor.state.tr.setSelection(TextSelection.create(test.editor.state.doc, 4, 2)),
+    )
+    test.press('Tab')
+    const { anchor, head } = test.editor.state.selection
+    expect([anchor, head]).toEqual([6, 4])
+  })
+
+  it('서식과 참조를 그대로 두고, 그 예문을 가리키던 참조도 그대로 그 예문을 가리킨다', () => {
+    open('[(1)]', '(1) |철수|가 [(2)]/[(1)]', '(2) 둘')
+    test.editor.commands.toggleBold()
+    test.editor.commands.toggleUnderline()
+    const html = '<strong><u>철수</u></strong>가 '
+    const content = test.editor.state.doc.child(1).child(0).content
+
+    test.press('Tab')
+    expect(test.lines()).toEqual(['[(1)]', '(1) ', '가. |철수|가 [(2)]/[(1)]', '(2) 둘'])
+    expect(test.editor.getHTML()).toContain(html)
+    expect(test.editor.state.doc.child(1).child(1).content.eq(content)).toBe(true)
+
+    test.press('Tab', SHIFT)
+    expect(test.lines()).toEqual(['[(1)]', '(1) |철수|가 [(2)]/[(1)]', '(2) 둘'])
+    expect(test.editor.state.doc.child(1).child(0).content.eq(content)).toBe(true)
+  })
+
+  it('글을 쓰기 전에 켠 서식을 이어 간다', () => {
+    open('(1) |')
+    test.editor.commands.toggleBold()
+    test.press('Tab')
+    test.type('하나')
+    expect(test.editor.getHTML()).toContain('<strong>하나</strong>')
+  })
+
+  it.each([
+    ['하위 예문이 있는 예문의 글', ['(1) 예|문', '가. 하나']],
+    ['하위 예문이 있는 예문의 빈 글', ['(1) |', '가. 하나']],
+    ['예문의 글이 있는 하위 예문', ['(1) 예문', '가. 하|나']],
+    ['둘 이상인 하위 예문의 첫째', ['(1) ', '가. 하|나', '나. 둘']],
+    ['둘 이상인 하위 예문의 둘째', ['(1) ', '가. 하나', '나. 둘|']],
     ['여러 하위 예문을 선택한 곳', ['(1) ', '가. 하|나', '나. 둘|']],
+    ['예문의 글과 하위 예문을 선택한 곳', ['(1) |', '가. 하나|']],
     ['예문과 문단에 걸쳐 선택한 곳', ['(1) 하|나', '문|단']],
+    ['문단과 예문에 걸쳐 선택한 곳', ['문|단', '(1) 하|나']],
   ])('%s에서는 초점만 붙잡고 문서와 커서를 바꾸지 않는다', (_name, lines) => {
     open(...lines)
     for (const options of [{}, SHIFT]) {
       expectNoChange(test, () => expect(test.press('Tab', options)).toBe(true))
     }
+  })
+
+  it('예문의 글에서 Shift+Tab, 하위 예문에서 Tab은 아무것도 바꾸지 않는다', () => {
+    open('(1) 하|나')
+    expectNoChange(test, () => expect(test.press('Tab', SHIFT)).toBe(true))
+    test.destroy()
+    open('(1) ', '가. 하|나')
+    expectNoChange(test, () => expect(test.press('Tab')).toBe(true))
   })
 
   it('일반 문단의 Tab은 건드리지 않는다', () => {
@@ -567,15 +650,18 @@ describe('한글 조합 중의 키', () => {
     expectSoundDocument()
   })
 
-  it.each(['Process', 'Tab'])('조합 중에 온 Tab(%s)은 넘기고 조합이 끝난 뒤에도 바꾸지 않는다', (key) => {
+  it.each(['Process', 'Tab'])('조합 중에 온 Tab(%s)은 넘기고 조합이 끝난 뒤 한 번만 바꾼다', (key) => {
     open('(1) |')
     const composition = test.compose('밥')
     const handled = test.press(key, { isComposing: true })
     // 입력기가 가져가지 않은 Tab은 초점을 옮기지 못하게 막아야 한다.
     expect(handled).toBe(key === 'Tab')
+    expect(test.dom.querySelector('.sub-example')).toBeNull()
 
     composition.end()
     expect(test.press('Tab')).toBe(true)
+    expect(test.lines()).toEqual(['(1) ', '가. 밥|'])
+    test.undo()
     expect(test.lines()).toEqual(['(1) 밥|'])
     expectSoundDocument()
   })

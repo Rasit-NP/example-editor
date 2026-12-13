@@ -14,6 +14,8 @@ import {
   keepFocusInExample,
   moveAboveFirstExample,
   moveBelowLastExample,
+  turnSubExampleIntoText,
+  turnTextIntoSubExample,
 } from './exampleCommands'
 import {
   moveExampleDown,
@@ -28,8 +30,8 @@ const KEYS: Record<string, Command> = {
   'Shift-Enter': breakLineInExample,
   // 본문에서도 키를 받는다. 넘기면 Chrome이 문단을 나눈다.
   'Alt-Enter': chainCommands(addSubExample, () => true),
-  Tab: keepFocusInExample,
-  'Shift-Tab': keepFocusInExample,
+  Tab: chainCommands(turnTextIntoSubExample, keepFocusInExample),
+  'Shift-Tab': chainCommands(turnSubExampleIntoText, keepFocusInExample),
   Backspace: backspaceInExample,
   'Mod-Backspace': backspaceInExample,
   'Shift-Backspace': backspaceInExample,

@@ -73,6 +73,11 @@ const example = (count: number) => ({ name: '예문', count }) as const
 const subExample = (count: number) => ({ name: '하위 예문', count }) as const
 
 describe('참조 중인 예문이 사라지기 전에 묻는다', () => {
+  it('Shift+Tab으로 하위 예문을 예문의 글로 되돌릴 때', () => {
+    open('[(1가)]와 [(1)]', '(1) ', '가. 하|나')
+    expectAsked(() => test.press('Tab', { shiftKey: true }), subExample(1), '[(??)]와 [(1)]', '(1) 하|나')
+  })
+
   it.each(['Delete', 'Backspace'])('번호를 눌러 선택하고 %s를 누를 때', (key) => {
     open('[(1)]|와 [(1)]', '(1) 하나', '(2) 둘')
     test.click('(1)')
