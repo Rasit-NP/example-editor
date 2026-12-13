@@ -1,10 +1,12 @@
 import type { Editor } from '@tiptap/core'
 import type { Command } from '@tiptap/pm/state'
 import type { NumberingSettings } from '../numbering/numbering'
+import { finishComposition } from './composition'
 import { copyDocument } from './copyDocument'
 import { addSubExample, insertExample } from './exampleCommands'
 import { runCommand } from './exampleKeymap'
 import { getBrokenReferences } from './exampleNumbering'
+import { openHelpDialog } from './helpDialog'
 import { selectNextBrokenReference } from './reference'
 import { openReferencePicker } from './referencePicker'
 import { openSettingsDialog } from './settingsDialog'
@@ -17,7 +19,7 @@ interface ToolbarOptions {
 /** 복사했다고 알리는 글을 보여 주는 시간(ms) */
 const COPIED_MESSAGE_TIME = 5000
 
-/** 예문과 참조를 넣는 버튼, 설정과 복사 버튼, 오류 참조의 개수를 주어진 요소 안에 만들고 편집기에 연결한다. */
+/** 예문과 참조를 넣는 버튼, 설정, 복사, 도움말 버튼, 오류 참조의 개수를 주어진 요소 안에 만들고 편집기에 연결한다. */
 export function createToolbar(
   element: HTMLElement,
   editor: Editor,
@@ -29,7 +31,7 @@ export function createToolbar(
     button.textContent = label
     button.title = title
     button.addEventListener('click', () => {
-      // 참조 목록과 설정 창은 열리면서 초점을 가져가므로 편집기에 먼저 초점을 둔다.
+      // 참조 목록, 설정 창, 도움말 창은 열리면서 초점을 가져가므로 편집기에 먼저 초점을 둔다.
       editor.view.focus()
       action()
     })
@@ -46,6 +48,9 @@ export function createToolbar(
     void copyDocument(editor).then((isCopied) => {
       if (isCopied) showCopied()
     })
+  })
+  addButton('도움말', '쓰는 방법과 단축키 보기', () => {
+    void finishComposition(editor.view).then(() => openHelpDialog(editor))
   })
   const status = document.createElement('div')
   status.className = 'copy-status'

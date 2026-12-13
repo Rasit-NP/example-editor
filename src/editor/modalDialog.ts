@@ -20,8 +20,11 @@ export function openModal(dom: HTMLDialogElement, onClose: () => void): Modal {
   dom.addEventListener('keydown', (event) => {
     // Chrome은 초점이 창에 있어도 Ctrl+Z와 Ctrl+Y로 편집기의 글을 되돌린다.
     const isUndo = event.ctrlKey && ['KeyZ', 'KeyY'].includes(event.code)
-    // 창을 띄운 키를 계속 누르고 있어도 버튼이 눌리지 않게 한다. 입력 칸에서는 글자를 이어서 지울 수 있다.
-    const isRepeated = event.repeat && !(event.target instanceof HTMLInputElement)
+    // 창을 띄운 키를 계속 누르고 있어도 버튼이 눌리지 않게 한다.
+    // 입력 칸에서는 글자를 이어서 지우고, 읽는 글에서는 이어서 스크롤할 수 있다.
+    const { target } = event
+    const isControl = target instanceof HTMLButtonElement || target instanceof HTMLSelectElement
+    const isRepeated = event.repeat && isControl
     if (isRepeated || isUndo) event.preventDefault()
   })
   // Esc로 닫을 때 온다. 브라우저가 묻지 않고 닫으면 `close`만 온다.
