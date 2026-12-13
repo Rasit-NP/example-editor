@@ -27,7 +27,7 @@ interface PopupOptions {
 
 export interface ReferencePopup {
   focus: () => void
-  /** 문서가 바뀌었을 때 목록을 새로 채운다. */
+  /** 문서나 표기 설정이 바뀌었을 때 목록을 새로 채운다. */
   setTargets: (targets: readonly ReferenceTarget[]) => void
   destroy: () => void
 }
