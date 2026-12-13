@@ -7,8 +7,8 @@ import { ExampleSelection } from './exampleSelection'
 
 /** 누른 자리에서 이만큼(px) 움직여야 끌기로 본다. */
 const DRAG_DISTANCE = 4
-/** 화면의 위아래 끝에서 이 거리(px) 안으로 끌면 화면이 넘어간다. 위쪽은 도구 모음(48px)을 포함한다. */
-const SCROLL_EDGE = { top: 88, bottom: 40 }
+/** 화면의 위아래 끝에서 이 거리(px) 안으로 끌면 화면이 넘어간다. 위쪽은 파일 줄과 도구 모음(96px)을 포함한다. */
+const SCROLL_EDGE = { top: 136, bottom: 40 }
 /** 화면을 넘기는 가장 빠른 속도(px/초) */
 const MAX_SCROLL_SPEED = 900
 

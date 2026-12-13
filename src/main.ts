@@ -1,9 +1,12 @@
 import './style.css'
 import { createEditor } from './editor/createEditor'
+import { createFileBar } from './editor/fileBar'
 import { createToolbar } from './editor/toolbar'
+import { browserFiles } from './storage/browserFiles'
 import { loadLastSettings, saveLastSettings } from './storage/lastSettings'
 
 const editor = createEditor(findElement('#editor'), loadLastSettings())
+createFileBar(findElement('#file-bar'), editor, browserFiles)
 createToolbar(findElement('#toolbar'), editor, { onChooseSettings: saveLastSettings })
 
 function findElement(selector: string): HTMLElement {
