@@ -2,9 +2,11 @@ import type { Editor } from '@tiptap/core'
 import type { Command } from '@tiptap/pm/state'
 import { addSubExample, insertExample } from './exampleCommands'
 import { runCommand } from './exampleKeymap'
+import { getBrokenReferences } from './exampleNumbering'
+import { selectNextBrokenReference } from './reference'
 import { openReferencePicker } from './referencePicker'
 
-/** 예문과 참조를 넣는 버튼을 주어진 요소 안에 만들고 편집기에 연결한다. */
+/** 예문과 참조를 넣는 버튼과 오류 참조의 개수를 주어진 요소 안에 만들고 편집기에 연결한다. */
 export function createToolbar(element: HTMLElement, editor: Editor) {
   const addButton = (label: string, title: string, command: Command) => {
     const button = document.createElement('button')
@@ -23,12 +25,18 @@ export function createToolbar(element: HTMLElement, editor: Editor) {
   addButton('예문', '새 예문 넣기 (Ctrl+Enter)', insertExample)
   const subExampleButton = addButton('하위 예문', '하위 예문 추가 (Alt+Enter)', addSubExample)
   addButton('참조', '참조 넣기 (Ctrl+K)', openReferencePicker)
+  const brokenButton = addButton('', '다음 오류 참조로 이동', selectNextBrokenReference)
+  brokenButton.className = 'broken-references'
 
   // 버튼을 눌러도 편집기의 커서가 사라지지 않게 한다.
   element.addEventListener('mousedown', (event) => event.preventDefault())
 
   const update = () => {
     subExampleButton.disabled = !addSubExample(editor.state)
+    const { length } = getBrokenReferences(editor.state)
+    const label = `오류 참조 ${length}개`
+    if (brokenButton.textContent !== label) brokenButton.textContent = label
+    brokenButton.disabled = length === 0
   }
   editor.on('transaction', update)
   update()

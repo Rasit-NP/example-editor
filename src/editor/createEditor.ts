@@ -5,10 +5,13 @@ import { Paragraph } from '@tiptap/extension-paragraph'
 import { Text } from '@tiptap/extension-text'
 import { Underline } from '@tiptap/extension-underline'
 import { UndoRedo } from '@tiptap/extensions'
+import { Clipboard } from './clipboard'
+import { DeleteWarning } from './deleteWarning'
 import { ExampleIds } from './exampleIds'
 import { ExampleKeymap } from './exampleKeymap'
 import { Example, ExampleLineBreak, ExampleText, SubExample } from './exampleNodes'
 import { ExampleNumbering } from './exampleNumbering'
+import { ExampleSelecting } from './exampleSelecting'
 import { Reference } from './reference'
 import { ReferencePicker } from './referencePicker'
 
@@ -31,6 +34,9 @@ export function createEditor(element: HTMLElement): Editor {
       ExampleIds,
       ExampleNumbering,
       ExampleKeymap,
+      ExampleSelecting,
+      Clipboard,
+      DeleteWarning,
       ReferencePicker,
     ],
     // `**글자**`를 굵게로 바꾸는 식의 마크다운 자동 변환을 끈다.

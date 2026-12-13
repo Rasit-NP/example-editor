@@ -33,9 +33,9 @@ export function findPlaceInExample($pos: ResolvedPos): PlaceInExample | null {
   }
 }
 
-/** 선택 영역의 어느 한쪽이라도 예문에 걸쳐 있는지 본다. */
-export function touchesExample({ $from, $to }: Selection): boolean {
-  return findPlaceInExample($from) !== null || findPlaceInExample($to) !== null
+/** 선택 영역의 어느 한쪽이라도 예문에 걸쳐 있는지 본다. 통째로 선택한 예문은 `$head`가 그 안에 있다. */
+export function touchesExample({ $from, $to, $head }: Selection): boolean {
+  return [$from, $to, $head].some(($pos) => findPlaceInExample($pos) !== null)
 }
 
 export function isExample(node: ProseMirrorNode | null | undefined): boolean {

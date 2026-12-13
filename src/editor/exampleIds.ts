@@ -8,8 +8,8 @@ export function createId(): string {
 
 /**
  * 모든 예문과 하위 예문이 서로 다른 id를 갖게 한다.
- * 노드를 만드는 명령은 id를 직접 붙인다. 이 확장은 붙여넣기처럼 다른 경로로 들어온
- * 노드에 id가 없거나, 이미 앞에 나온 id와 겹치면 새 id를 발급한다.
+ * 노드를 만드는 명령은 id를 직접 붙이고, 붙여넣기는 원본과 사본을 가려서 id를 정한다(`pasteContent.ts`).
+ * 이 확장은 마지막 안전장치다. 다른 경로로 들어온 노드에 id가 없거나 앞에 나온 id와 겹치면 새로 발급한다.
  */
 export const ExampleIds = Extension.create({
   name: 'exampleIds',
