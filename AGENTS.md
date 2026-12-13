@@ -126,3 +126,7 @@ Node.js 22에서 저장소 루트를 기준으로 실행한다.
 - 설정은 `.github/workflows/ci.yml`에 있다. PR을 만들거나 갱신할 때, 그리고 `develop`이나 `main`이 바뀔 때 실행된다.
 - 설치(`npm ci`), 타입 검사(`npm run typecheck`), 테스트(`npm test`), 빌드(`npm run build`)를 차례로 확인한다. `package.json`은 이 이름의 스크립트를 제공해야 한다.
 - CI가 실패한 PR은 병합하지 않는다.
+
+### 배포
+
+- `main`에 병합하면 https://rasit-np.github.io/example-editor/ 에 자동으로 올라간다. 방식은 `docs/ARCHITECTURE.md` 8절에 있다.
