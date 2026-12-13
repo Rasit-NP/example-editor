@@ -1,6 +1,7 @@
 import { Extension } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Transform } from '@tiptap/pm/transform'
 
 export function createId(): string {
   return crypto.randomUUID()
@@ -42,6 +43,14 @@ export const ExampleIds = Extension.create({
     ]
   },
 })
+
+/** 파일에서 읽은 문서처럼 편집기를 거치지 않은 문서의 없거나 겹친 id를 새로 발급한다. */
+export function renewMissingIds(doc: ProseMirrorNode): { doc: ProseMirrorNode; count: number } {
+  const positions = findNodesNeedingId(doc)
+  const transform = new Transform(doc)
+  for (const pos of positions) transform.setNodeAttribute(pos, 'id', createId())
+  return { doc: transform.doc, count: positions.length }
+}
 
 function hasExample(doc: ProseMirrorNode): boolean {
   return doc.children.some((block) => block.type.name === 'example')
