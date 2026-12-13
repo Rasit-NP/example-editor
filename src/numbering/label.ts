@@ -15,6 +15,8 @@ const LETTERS: Record<LabelScheme, readonly string[]> = {
   roman: [...'abcdefghijklmnopqrstuvwxyz'],
 }
 
+export const LABEL_SCHEMES = Object.keys(LETTERS) as readonly LabelScheme[]
+
 /**
  * 예문 안에서 `order`번째(1부터) 하위 예문의 기호를 구한다.
  * 한 글자를 다 쓰면 엑셀의 열 이름처럼 두 글자, 세 글자로 이어진다.

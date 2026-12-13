@@ -5,6 +5,7 @@ import { Paragraph } from '@tiptap/extension-paragraph'
 import { Text } from '@tiptap/extension-text'
 import { Underline } from '@tiptap/extension-underline'
 import { UndoRedo } from '@tiptap/extensions'
+import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
 import { Clipboard } from './clipboard'
 import { DeleteWarning } from './deleteWarning'
 import { ExampleIds } from './exampleIds'
@@ -15,8 +16,11 @@ import { ExampleSelecting } from './exampleSelecting'
 import { Reference } from './reference'
 import { ReferencePicker } from './referencePicker'
 
-/** 주어진 요소 안에 빈 문서로 시작하는 편집기를 만든다. */
-export function createEditor(element: HTMLElement): Editor {
+/** 주어진 요소 안에 빈 문서와 주어진 표기 설정으로 시작하는 편집기를 만든다. */
+export function createEditor(
+  element: HTMLElement,
+  settings: Readonly<NumberingSettings> = DEFAULT_NUMBERING_SETTINGS,
+): Editor {
   return new Editor({
     element,
     extensions: [
@@ -32,7 +36,7 @@ export function createEditor(element: HTMLElement): Editor {
       ExampleLineBreak,
       Reference,
       ExampleIds,
-      ExampleNumbering,
+      ExampleNumbering.configure({ settings }),
       ExampleKeymap,
       ExampleSelecting,
       Clipboard,

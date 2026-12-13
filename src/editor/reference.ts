@@ -6,7 +6,7 @@ import { getBrokenReferences, getDisplayText, isBrokenReference } from './exampl
 
 /**
  * 예문이나 하위 예문을 가리키는 참조. 대상의 id만 저장하고 번호는 저장하지 않는다.
- * 보여 줄 글자는 `ExampleNumbering`이 문서가 바뀔 때마다 decoration으로 전한다.
+ * 보여 줄 글자는 `ExampleNumbering`이 문서나 표기 설정이 바뀔 때마다 decoration으로 전한다.
  */
 export const Reference = Node.create({
   name: 'reference',

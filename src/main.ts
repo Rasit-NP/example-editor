@@ -1,8 +1,10 @@
 import './style.css'
 import { createEditor } from './editor/createEditor'
 import { createToolbar } from './editor/toolbar'
+import { loadLastSettings, saveLastSettings } from './storage/lastSettings'
 
-createToolbar(findElement('#toolbar'), createEditor(findElement('#editor')))
+const editor = createEditor(findElement('#editor'), loadLastSettings())
+createToolbar(findElement('#toolbar'), editor, { onChooseSettings: saveLastSettings })
 
 function findElement(selector: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(selector)

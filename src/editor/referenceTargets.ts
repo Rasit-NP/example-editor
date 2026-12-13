@@ -57,7 +57,8 @@ export function filterTargets(
   query: string,
 ): FilteredTargets {
   const text = normalize(query)
-  const number = text.replace(/[()\s]/g, '')
+  // `(1-가)`처럼 화면에 보이는 대로 입력해도 찾게 괄호와 기호는 뺀다.
+  const number = text.replace(/[\p{P}\p{S}\s]/gu, '')
   if (text === '') return { targets, exact: undefined }
 
   return {

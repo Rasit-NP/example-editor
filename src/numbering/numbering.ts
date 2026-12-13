@@ -97,7 +97,7 @@ export function resolveReference(numbering: Numbering, targetId: string): Resolv
 }
 
 /** 형식의 `{n}`과 `{s}`를 채운다. 기호가 없는 예문의 형식에 쓴 `{s}`는 그대로 둔다. */
-function applyFormat(format: string, number: number, label = '{s}'): string {
+export function applyFormat(format: string, number: number, label = '{s}'): string {
   // 바꿀 값을 문자열로 넘기면 `$&` 같은 글자가 특별하게 해석되므로 함수로 넘긴다.
   return format.replace(/\{[ns]\}/g, (token) => (token === '{n}' ? String(number) : label))
 }

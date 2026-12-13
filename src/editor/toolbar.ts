@@ -1,31 +1,44 @@
 import type { Editor } from '@tiptap/core'
 import type { Command } from '@tiptap/pm/state'
+import type { NumberingSettings } from '../numbering/numbering'
 import { addSubExample, insertExample } from './exampleCommands'
 import { runCommand } from './exampleKeymap'
 import { getBrokenReferences } from './exampleNumbering'
 import { selectNextBrokenReference } from './reference'
 import { openReferencePicker } from './referencePicker'
+import { openSettingsDialog } from './settingsDialog'
 
-/** 예문과 참조를 넣는 버튼과 오류 참조의 개수를 주어진 요소 안에 만들고 편집기에 연결한다. */
-export function createToolbar(element: HTMLElement, editor: Editor) {
-  const addButton = (label: string, title: string, command: Command) => {
+interface ToolbarOptions {
+  /** 설정 창에서 표기 설정을 바꿀 때마다 부른다. */
+  onChooseSettings?: (settings: Readonly<NumberingSettings>) => void
+}
+
+/** 예문과 참조를 넣는 버튼, 설정 버튼, 오류 참조의 개수를 주어진 요소 안에 만들고 편집기에 연결한다. */
+export function createToolbar(
+  element: HTMLElement,
+  editor: Editor,
+  { onChooseSettings }: ToolbarOptions = {},
+) {
+  const addButton = (label: string, title: string, action: () => void) => {
     const button = document.createElement('button')
     button.type = 'button'
     button.textContent = label
     button.title = title
     button.addEventListener('click', () => {
-      // 참조 목록은 열리면서 초점을 가져가므로 편집기에 먼저 초점을 둔다.
+      // 참조 목록과 설정 창은 열리면서 초점을 가져가므로 편집기에 먼저 초점을 둔다.
       editor.view.focus()
-      runCommand(editor.view, command)
+      action()
     })
     element.append(button)
     return button
   }
+  const run = (command: Command) => () => runCommand(editor.view, command)
 
-  addButton('예문', '새 예문 넣기 (Ctrl+Enter)', insertExample)
-  const subExampleButton = addButton('하위 예문', '하위 예문 추가 (Alt+Enter)', addSubExample)
-  addButton('참조', '참조 넣기 (Ctrl+K)', openReferencePicker)
-  const brokenButton = addButton('', '다음 오류 참조로 이동', selectNextBrokenReference)
+  addButton('예문', '새 예문 넣기 (Ctrl+Enter)', run(insertExample))
+  const subExampleButton = addButton('하위 예문', '하위 예문 추가 (Alt+Enter)', run(addSubExample))
+  addButton('참조', '참조 넣기 (Ctrl+K)', run(openReferencePicker))
+  addButton('설정', '번호와 참조의 표기 바꾸기', () => openSettingsDialog(editor, onChooseSettings))
+  const brokenButton = addButton('', '다음 오류 참조로 이동', run(selectNextBrokenReference))
   brokenButton.className = 'broken-references'
 
   // 버튼을 눌러도 편집기의 커서가 사라지지 않게 한다.

@@ -13,6 +13,7 @@ import type { EditorView } from '@tiptap/pm/view'
 import { afterComposition } from './composition'
 import { startAction } from './exampleCommands'
 import { runCommand } from './exampleKeymap'
+import { getNumbering } from './exampleNumbering'
 import { ExampleSelection } from './exampleSelection'
 import { createReference } from './reference'
 import { createReferencePopup, isReferenceShortcut, type ReferencePopup } from './referencePopup'
@@ -169,7 +170,7 @@ function showPopup(view: EditorView) {
       else if (!place && popup) {
         popup.destroy()
         popup = null
-      } else if (popup && previous.doc !== view.state.doc) {
+      } else if (popup && getNumbering(previous) !== getNumbering(view.state)) {
         popup.setTargets(listTargets(view.state))
       }
     },
