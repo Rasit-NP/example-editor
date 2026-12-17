@@ -89,23 +89,44 @@ function readNumber(digits: string): FinalSound | null {
   return 'other'
 }
 
-/** 받침이 있을 때와 없을 때의 조사. 받침이 ㄹ일 때는 `rieul`이 있으면 그것을 쓴다. */
+/**
+ * 받침이 있을 때와 없을 때의 조사. 받침이 ㄹ일 때는 `rieul`이 있으면 그것을 쓴다.
+ * `isStandalone`이면 뒤에 글자가 더 붙지 않을 때(공백, 문장부호, 끝)만 그 조사로 본다.
+ */
 interface JosaPair {
   final: string
   open: string
   rieul?: string
+  isStandalone?: boolean
 }
+
+/**
+ * 받침이 있을 때만 '이'가 붙는 조사와 서술격 조사 '이다'의 활용 (D-61).
+ * 받침이 없으면 '이'가 빠진다. 예: `(3)이면` ↔ `(2)면`
+ */
+const I_JOSA = [
+  ...['나', '나마', '며', '고', '다', '든', '든지', '랑', '란', '라고', '라는', '라며', '라면'],
+  ...['라서', '라도', '라든지', '라야', '면', '지만', '므로', '니까', '야', '냐', '자'],
+]
+
+/** 받침이 없으면 '이'와 뒤의 모음이 줄어드는 것. 예: `(3)이었다` ↔ `(2)였다` */
+const CONTRACTED_I_JOSA: readonly (readonly [final: string, open: string])[] = [
+  ['이어서', '여서'],
+  ['이어도', '여도'],
+  ['이어야', '여야'],
+  ['이었', '였'],
+  ['이에요', '예요'],
+]
 
 const JOSA_PAIRS: readonly JosaPair[] = [
   { final: '은', open: '는' },
-  { final: '이', open: '가' },
+  // 주격 조사는 뒤에 글자가 붙으면 보지 않는다. 목록에 없는 '이…'가 '가…'로 바뀌지 않게 한다.
+  { final: '이', open: '가', isStandalone: true },
   { final: '을', open: '를' },
   { final: '과', open: '와' },
   { final: '으로', open: '로', rieul: '로' },
-  ...['나', '며', '고', '다', '라고', '라는', '란', '랑', '든지'].map((josa) => ({
-    final: `이${josa}`,
-    open: josa,
-  })),
+  ...I_JOSA.map((josa) => ({ final: `이${josa}`, open: josa })),
+  ...CONTRACTED_I_JOSA.map(([final, open]) => ({ final, open })),
 ]
 
 /** 글이 어느 조사로 시작하는지 찾기 위한 목록. 긴 것부터 맞춰 본다. 예: `이다`는 `이`보다 먼저 */
@@ -117,10 +138,14 @@ const JOSA_FORMS: readonly { form: string; pair: JosaPair }[] = JOSA_PAIRS.flatM
 /**
  * 참조 바로 뒤에 붙은 글 `following`이 조사로 시작하면, 받침에 맞는 조사로 고칠 자리를 알려 준다.
  * 바꾸는 글자만 고치도록 가장 짧은 자리를 준다. 고칠 것이 없으면 null이다.
- * 조사 뒤에 글자가 더 붙어 있어도 맞춘다. 그래서 우연히 조사와 같은 글자로 시작하는 낱말도 고쳐진다.
+ * 주격 조사 이/가 말고는 조사 뒤에 글자가 더 붙어 있어도 맞춘다.
+ * 그래서 우연히 조사와 같은 글자로 시작하는 낱말도 고쳐진다.
  */
 export function fixJosa(following: string, sound: FinalSound): JosaEdit | null {
-  const found = JOSA_FORMS.find(({ form }) => following.startsWith(form))
+  const found = JOSA_FORMS.find(
+    ({ form, pair }) =>
+      following.startsWith(form) && (!pair.isStandalone || isBoundary(following.slice(form.length))),
+  )
   if (!found) return null
 
   const { form, pair } = found
@@ -139,4 +164,9 @@ export function fixJosa(following: string, sound: FinalSound): JosaEdit | null {
     end++
   }
   return { from: start, to: form.length - end, text: wanted.slice(start, wanted.length - end) }
+}
+
+/** 조사 뒤가 비었거나 공백이나 문장부호로 시작하는지 */
+function isBoundary(rest: string): boolean {
+  return rest === '' || /^[\p{P}\p{S}\p{Z}\s]/u.test(rest)
 }

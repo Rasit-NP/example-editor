@@ -121,22 +121,55 @@ describe('fixJosa', () => {
 
   it("'이' 계열은 받침이 있으면 '이'를 붙이고 없으면 뺀다", () => {
     const pairs = [
-      ['이나', '나'],
-      ['이며', '며'],
-      ['이고', '고'],
-      ['이다', '다'],
-      ['이라고', '라고'],
-      ['이라는', '라는'],
-      ['이란', '란'],
-      ['이랑', '랑'],
-      ['이든지', '든지'],
-    ]
+      ...['나', '나마', '며', '고', '다', '든', '든지', '랑', '란', '라고', '라는', '라며', '라면'],
+      ...['라서', '라도', '라든지', '라야', '면', '지만', '므로', '니까', '야', '냐', '자'],
+    ].map((josa) => [`이${josa}`, josa])
     for (const [withI, withoutI] of pairs) {
       expect(fixed('(3)', withoutI!)).toBe(withI)
       expect(fixed('(3)', withI!)).toBe(withI)
       expect(fixed('(2)', withI!)).toBe(withoutI)
       expect(fixed('(2)', withoutI!)).toBe(withoutI)
     }
+  })
+
+  it("받침이 없으면 '이'와 뒤의 모음이 줄어드는 것도 맞춘다", () => {
+    const pairs = [
+      ['이어서', '여서'],
+      ['이어도', '여도'],
+      ['이어야', '여야'],
+      ['이었다', '였다'],
+      ['이었고', '였고'],
+      ['이에요', '예요'],
+    ]
+    for (const [withI, withoutI] of pairs) {
+      expect(fixed('(2)', withI!)).toBe(withoutI)
+      expect(fixed('(3)', withoutI!)).toBe(withI)
+      expect(fixed('(1)', withoutI!)).toBe(withI)
+    }
+  })
+
+  it("'이'로 시작하는 서술격 조사를 주격 조사로 잘못 맞추지 않는다", () => {
+    expect(fixed('(2)', '이면')).toBe('면')
+    expect(fixed('(2)', '이었다')).toBe('였다')
+    expect(fixed('(2)', '이지만')).toBe('지만')
+    expect(fixed('(2)', '이므로')).toBe('므로')
+    expect(fixed('(2)', '이라서')).toBe('라서')
+    expect(fixed('(2)', '이어서')).toBe('여서')
+    expect(fixed('(3)', '면')).toBe('이면')
+    expect(fixed('(3)', '였다')).toBe('이었다')
+    expect(fixed('(3)', '지만')).toBe('이지만')
+  })
+
+  it('주격 조사 이/가는 뒤에 글자가 더 붙지 않을 때만 맞춘다', () => {
+    expect(fixed('(2)', '이')).toBe('가')
+    expect(fixed('(2)', '이,')).toBe('가,')
+    expect(fixed('(2)', '이.')).toBe('가.')
+    expect(fixed('(3)', '가')).toBe('이')
+    expect(fixed('(3)', '가)')).toBe('이)')
+    expect(fixed('(3)', '가장')).toBe('가장')
+    expect(fixed('(3)', '가나다')).toBe('가나다')
+    expect(fixed('(2)', '이니')).toBe('이니')
+    expect(fixed('(2)', '이른')).toBe('이른')
   })
 
   it("'이' 계열은 받침이 ㄹ이어도 '이'를 붙인다", () => {
@@ -162,7 +195,7 @@ describe('fixJosa', () => {
   it('붙은 글이 우연히 조사와 같으면 고쳐진다', () => {
     expect(fixed('(3)', '다음')).toBe('이다음')
     expect(fixed('(2)', '이다음')).toBe('다음')
-    expect(fixed('(3)', '가나다')).toBe('이나다')
+    expect(fixed('(3)', '면적')).toBe('이면적')
   })
 
   it('바뀌는 글자만 고치도록 가장 짧은 자리를 알려 준다', () => {
@@ -171,6 +204,8 @@ describe('fixJosa', () => {
     expect(fixJosa('로', 'other')).toEqual({ from: 0, to: 0, text: '으' })
     expect(fixJosa('다', 'other')).toEqual({ from: 0, to: 0, text: '이' })
     expect(fixJosa('이란', 'none')).toEqual({ from: 0, to: 1, text: '' })
+    expect(fixJosa('이었다', 'none')).toEqual({ from: 0, to: 2, text: '였' })
+    expect(fixJosa('예요', 'other')).toEqual({ from: 0, to: 1, text: '이에' })
   })
 
   it('읽을 수 없는 참조 뒤의 글은 그대로 둔다', () => {
