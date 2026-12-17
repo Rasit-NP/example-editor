@@ -132,6 +132,49 @@ describe('묶음·범위 참조의 수용 시나리오', () => {
   })
 })
 
+describe('목록에서 여러 개 고르기와 참조 고치기의 수용 시나리오', () => {
+  const input = () => document.querySelector<HTMLInputElement>('.reference-popup input')!
+  const key = (key: string, init: KeyboardEventInit = {}) =>
+    input().dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
+    )
+  const search = (text: string) => {
+    input().value = text
+    input().dispatchEvent(new InputEvent('input', { bubbles: true }))
+  }
+
+  it('(3)에서 Shift+↓ 두 번이면 3~5, (4)를 Ctrl+클릭으로 빼면 3, 5가 되고 Enter로 넣는다', () => {
+    open('|', ...['하나', '둘', '셋', '넷', '다섯', '여섯'].map((text, i) => `(${i + 1}) ${text}`))
+    test.press('k', CTRL)
+    key('ArrowDown')
+    key('ArrowDown')
+    key('ArrowDown', { shiftKey: true })
+    key('ArrowDown', { shiftKey: true })
+    expect(input().value).toBe('3~5')
+    const four = [...document.querySelectorAll('.reference-popup [role="option"]')][3]!
+    four.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }))
+    expect(input().value).toBe('3, 5')
+    key('Enter')
+    expect(test.lines()[0]).toBe('[(3), (5)]|')
+  })
+
+  it('굵은 (2)는을 골라 Ctrl+K로 (3)으로 고치면 굵은 (3)은이 되고, 실행 취소 한 번에 돌아온다', () => {
+    open('[(2)]는|', '(1) 하나', '(2) 둘', '(3) 셋')
+    test.editor.commands.setTextSelection({ from: 1, to: 3 })
+    test.editor.commands.toggleBold()
+    test.editor.commands.setNodeSelection(1)
+    test.press('k', CTRL)
+    expect(input().value).toBe('2')
+    search('3')
+    key('Enter')
+    expect(plain()[0]).toBe('[(3)]은')
+    expect(test.dom.querySelector('strong')?.textContent).toBe('(3)은')
+    expect(document.querySelectorAll('.reference')).toHaveLength(1)
+    test.undo()
+    expect(plain()[0]).toBe('[(2)]는')
+  })
+})
+
 describe('묶음·범위 참조와 복사', () => {
   it('함께 복사한 예문은 사본을 가리키고 나머지는 원래 것을 가리킨다', () => {
     open('(1) |하나 [(1)+(2)+(3)]', '(2) 둘|', '(3) 셋')
