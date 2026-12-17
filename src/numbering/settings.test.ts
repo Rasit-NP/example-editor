@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_NUMBERING_SETTINGS } from './numbering'
-import { isSameSettings, isValidFormat, parseNumberingSettings } from './settings'
+import { isSameSettings, isValidFormat, isValidJoiner, parseNumberingSettings } from './settings'
 
 describe('isValidFormat', () => {
   it.each([
@@ -36,11 +36,51 @@ describe('parseNumberingSettings', () => {
   })
 })
 
+describe('묶음·범위 참조의 설정', () => {
+  const { rangeSymbol, listSeparator, pairStyle, ...before } = {
+    ...DEFAULT_NUMBERING_SETTINGS,
+    labelScheme: 'roman' as const,
+  }
+
+  it('그 전에 저장한 설정에 없으면 기본값을 쓴다', () => {
+    expect(parseNumberingSettings(before)).toEqual({
+      ...before,
+      rangeSymbol: '~',
+      listSeparator: ', ',
+      pairStyle: 'list',
+    })
+  })
+
+  it('있으면 그대로 읽는다', () => {
+    const custom = { ...before, rangeSymbol: '–', listSeparator: '; ', pairStyle: 'range' }
+    expect(parseNumberingSettings(custom)).toEqual(custom)
+  })
+
+  it.each([
+    ['빈 범위 기호', { rangeSymbol: '' }],
+    ['글자가 아닌 묶음 사이', { listSeparator: 1 }],
+    ['빈 묶음 사이', { listSeparator: '' }],
+    ['모르는 이어진 두 개의 모양', { pairStyle: 'other' }],
+  ])('%s이면 null이다', (_name, change) => {
+    expect(parseNumberingSettings({ ...before, rangeSymbol, listSeparator, pairStyle, ...change }))
+      .toBeNull()
+  })
+
+  it('isValidJoiner는 빈 글만 거절한다', () => {
+    expect(isValidJoiner('~')).toBe(true)
+    expect(isValidJoiner(' ')).toBe(true)
+    expect(isValidJoiner('')).toBe(false)
+  })
+})
+
 describe('isSameSettings', () => {
   it('기호 체계와 네 형식이 모두 같아야 같다', () => {
     const settings = { ...DEFAULT_NUMBERING_SETTINGS }
     expect(isSameSettings(settings, DEFAULT_NUMBERING_SETTINGS)).toBe(true)
     expect(isSameSettings({ ...settings, labelScheme: 'roman' }, settings)).toBe(false)
     expect(isSameSettings({ ...settings, subExampleFormat: '{s})' }, settings)).toBe(false)
+    expect(isSameSettings({ ...settings, rangeSymbol: '-' }, settings)).toBe(false)
+    expect(isSameSettings({ ...settings, listSeparator: ',' }, settings)).toBe(false)
+    expect(isSameSettings({ ...settings, pairStyle: 'range' }, settings)).toBe(false)
   })
 })

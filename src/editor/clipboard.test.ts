@@ -46,7 +46,7 @@ function expectSound() {
 function targets(): string[] {
   const found: string[] = []
   test.editor.state.doc.descendants((node) => {
-    if (node.type.name === 'reference') found.push(node.attrs.targetId)
+    if (node.type.name === 'reference') found.push(...node.attrs.targetIds)
   })
   return found
 }

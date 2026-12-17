@@ -23,6 +23,14 @@ describe('마지막으로 고른 설정', () => {
     expect(loadLastSettings()).toEqual(custom)
   })
 
+  it('묶음·범위 참조가 나오기 전에 남긴 설정은 그 항목만 기본값으로 읽는다', () => {
+    const { rangeSymbol, listSeparator, pairStyle, ...before } = custom
+    saveLastSettings(custom)
+    localStorage.setItem(localStorage.key(0)!, JSON.stringify(before))
+    expect(loadLastSettings()).toEqual(custom)
+    expect([rangeSymbol, listSeparator, pairStyle]).toEqual(['~', ', ', 'list'])
+  })
+
   it.each(['{', '1', JSON.stringify({ ...custom, exampleFormat: '()' })])(
     '남은 값이 %s이면 기본값이다',
     (broken) => {

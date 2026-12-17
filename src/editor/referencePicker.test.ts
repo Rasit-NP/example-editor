@@ -470,3 +470,111 @@ describe('표기 설정을 바꾼 참조 목록', () => {
     },
   )
 })
+
+describe('번호로 여러 개 넣기', () => {
+  /** 예문 (1)~(6). (1)에는 하위 예문 가~마가 있다. */
+  const LINES = [
+    '|',
+    '(1) 하나',
+    ...['가', '나', '다', '라', '마'].map((label) => `${label}. ${label}`),
+    ...['둘', '셋', '넷', '다섯', '여섯'].map((text, i) => `(${i + 2}) ${text}`),
+  ]
+
+  function status(): string | null | undefined {
+    return popup()?.querySelector('[role="status"]')?.textContent
+  }
+
+  it.each([
+    ['3~5', '[(3)~(5)]|'],
+    ['(3)~(5)', '[(3)~(5)]|'],
+    ['3,4', '[(3), (4)]|'],
+    ['2, 4, 6', '[(2), (4), (6)]|'],
+    ['1가~다', '[(1가~다)]|'],
+    ['1가,나', '[(1가, 나)]|'],
+    ['1가, 나', '[(1가, 나)]|'],
+    ['1가~다, 마', '[(1가~다, 마)]|'],
+    ['1가~1다', '[(1가~다)]|'],
+    ['(1-가)~(1-다)', '[(1가~다)]|'],
+    ['1가, 2~3', '[(1가), (2), (3)]|'],
+    ['2~3, 1가', '[(1가), (2), (3)]|'],
+    ['5~6, 3', '[(3), (5), (6)]|'],
+    ['1, 가', '[(1), (1가)]|'],
+    ['3~5, 4', '[(3)~(5)]|'],
+    ['3,', '[(3)]|'],
+  ])('%s를 입력하고 Enter를 누르면 %s를 넣는다', (query, expected) => {
+    open(...LINES)
+    test.press('k', CTRL)
+    search(query)
+    press('Enter')
+    expect(test.lines()[0]).toBe(expected)
+    expect(popup()).toBeNull()
+  })
+
+  it('고른 것만 목록에 모두 선택해서 보여 주고, 넣을 참조를 미리 알린다', () => {
+    open(...LINES)
+    test.press('k', CTRL)
+    search('1가~다, 마')
+    expect(options()).toEqual(['>가. 가 (1가)', '>나. 나 (1나)', '>다. 다 (1다)', '>마. 마 (1마)'])
+    expect(status()).toBe('Enter를 누르면 넣습니다: (1가~다, 마)')
+    press('ArrowDown')
+    expect(options()).toHaveLength(4)
+    search('3')
+    expect(options().filter((option) => option.startsWith('>'))).toEqual(['>(3) 셋'])
+    expect(popup()?.querySelector<HTMLElement>('[role="status"]')?.hidden).toBe(true)
+  })
+
+  it.each([
+    ['거꾸로 된 범위', '5~3'],
+    ['하나뿐인 범위', '3~3'],
+    ['없는 번호', '3~9'],
+    ['없는 번호를 쉼표로', '3, 9'],
+    ['없는 기호', '1가~하'],
+    ['다른 예문에 걸친 하위 예문 범위', '1가~2나'],
+    ['예문과 하위 예문의 범위', '1~2가'],
+    ['범위만 쓴 기호', '1가~'],
+    ['~가 둘', '1~3~5'],
+  ])('%s(%s)는 없는 번호처럼 다루고 Enter를 눌러도 넣지 않는다', (_name, query) => {
+    open(...LINES)
+    test.type('((')
+    search(query)
+    expect(options()).toEqual([])
+    expect(status()).toBe('맞는 예문이 없습니다.')
+    press('Enter')
+    expect(test.lines()[0]).toBe('((|')
+    expect(popup()).not.toBeNull()
+  })
+
+  it('번호로 여럿을 고른 채 목록을 누르면 누른 것 하나를 넣는다', () => {
+    open(...LINES)
+    test.press('k', CTRL)
+    search('3~5')
+    const rows = popup()!.querySelectorAll<HTMLElement>('[role="option"]:not([hidden])')
+    mouse(rows[1]!, 'click')
+    expect(test.lines()[0]).toBe('[(4)]|')
+  })
+
+  it('번호로 시작하지 않으면 쉼표가 있어도 글로 찾는다', () => {
+    open('|', '(1) 철수, 영희', '(2) 둘')
+    test.press('k', CTRL)
+    search('철수, 영')
+    expect(options()).toEqual(['>(1) 철수, 영희'])
+  })
+
+  it('표기 설정에 따라 보이고, 조사는 마지막 번호나 기호에 맞춘다', () => {
+    open(...LINES)
+    setNumberingSettings(test.editor, { ...DEFAULT_NUMBERING_SETTINGS, rangeSymbol: '–' })
+    test.press('k', CTRL)
+    search('1가,나')
+    expect(status()).toBe('Enter를 누르면 넣습니다: (1가, 나)')
+    press('Enter')
+    test.type('은 ')
+    test.press('k', CTRL)
+    search('2~4')
+    press('Enter')
+    test.type('는 ')
+    expect(test.lines()[0]).toBe('[(1가, 나)]는 [(2)–(4)]는 |')
+    const format = { exampleReferenceFormat: '[{n}]' }
+    setNumberingSettings(test.editor, { ...DEFAULT_NUMBERING_SETTINGS, ...format })
+    expect(test.lines()[0]).toBe('[(1가, 나)]는 [[2]~[4]]는 |')
+  })
+})

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_NUMBERING_SETTINGS } from '../numbering/numbering'
 import { getNumberingSettings } from './exampleNumbering'
+import { createReference } from './reference'
 import { TestEditor } from './testEditor'
 import { createToolbar } from './toolbar'
 
@@ -152,3 +153,64 @@ describe('설정 창', () => {
 })
 
 const LINES_WITH_BROKEN = LINES.map((line) => line.replace('(9)', '(??)'))
+
+describe('묶음·범위 참조의 설정', () => {
+  /** 본문 맨 앞에 (1)의 가, 나를 가리키는 참조를 넣는다. */
+  function insertPair() {
+    const [, first, second] = test.ids()
+    const { state, view } = test.editor
+    view.dispatch(state.tr.insert(1, createReference(state.schema, [first!, second!], [])))
+  }
+
+  it('보기에 지금의 설정으로 어떻게 보이는지 보여 준다', () => {
+    expect(options('범위 기호')).toEqual(['(3)~(5)', '(3)-(5)', '직접 입력'])
+    expect(options('묶음 사이')).toEqual(['(1가, 다)', '(1가,다)', '직접 입력'])
+    expect(options('이어진 두 개')).toEqual(['묶음 (1가, 나)', '범위 (1가~나)'])
+    expect(row('이어진 두 개').select.value).toBe('list')
+  })
+
+  it('이어진 두 개를 범위로 고르면 문서에 바로 반영하고 고른 설정을 알린다', () => {
+    insertPair()
+    expect(test.lines()[0]).toBe('[(1가, 나)]본|문 [(1)] [(1나)] [(??)]')
+    pick('이어진 두 개', '범위 (1가~나)')
+    expect(test.lines()[0]).toBe('[(1가~나)]본|문 [(1)] [(1나)] [(??)]')
+    expect(onChooseSettings.mock.calls).toEqual([
+      [{ ...DEFAULT_NUMBERING_SETTINGS, pairStyle: 'range' }],
+    ])
+  })
+
+  it('범위 기호를 바꾸면 다른 보기의 미리 보기도 바뀐다', () => {
+    pick('범위 기호', '(3)-(5)')
+    expect(options('이어진 두 개')).toEqual(['묶음 (1가, 나)', '범위 (1가-나)'])
+    pick('하위 예문 기호 체계', '로마자 (a, b, c)')
+    expect(options('묶음 사이')).toEqual(['(1a, c)', '(1a,c)', '직접 입력'])
+  })
+
+  it('묶음 사이를 직접 입력하고, 비우면 이유를 알리고 적용하지 않는다', () => {
+    insertPair()
+    pick('이어진 두 개', '범위 (1가~나)')
+    pick('묶음 사이', '직접 입력')
+    enter('묶음 사이', '')
+    const { input, message } = row('묶음 사이')
+    expect(message.textContent).toContain('비워 둘 수 없습니다')
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    press(input, 'Enter')
+    expect(getNumberingSettings(test.editor.state).listSeparator).toBe(', ')
+
+    enter('묶음 사이', ' / ')
+    expect(message.textContent).toBe('이렇게 보입니다: (1가 / 다)')
+    press(input, 'Enter')
+    expect(getNumberingSettings(test.editor.state).listSeparator).toBe(' / ')
+    expect(options('이어진 두 개')).toEqual(['묶음 (1가 / 나)', '범위 (1가~나)'])
+  })
+
+  it('범위 기호를 직접 입력해 바꾼다', () => {
+    insertPair()
+    pick('이어진 두 개', '범위 (1가~나)')
+    pick('범위 기호', '직접 입력')
+    enter('범위 기호', '–')
+    expect(row('범위 기호').message.textContent).toBe('이렇게 보입니다: (3)–(5)')
+    press(row('범위 기호').input, 'Enter')
+    expect(test.lines()[0]).toBe('[(1가–나)]본|문 [(1)] [(1나)] [(??)]')
+  })
+})
