@@ -1,4 +1,4 @@
-import { filterTargets, type ReferenceTarget } from './referenceTargets'
+import { filterTargets, parseNumbers, type ReferenceTarget } from './referenceTargets'
 
 /** 목록과 커서 줄 사이의 거리(px) */
 const ANCHOR_GAP = 4
@@ -20,7 +20,10 @@ interface PopupOptions {
   /** 검색어가 없을 때 선택되어 있을 항목. 없으면 첫 항목을 선택한다. */
   initialId: string | undefined
   getAnchor: () => Anchor
-  onChoose: (target: ReferenceTarget) => void
+  /** 여러 개를 가리키는 참조가 보일 글자. 번호를 입력해 여럿을 고르는 동안 미리 보여 준다. */
+  describe: (targetIds: readonly string[]) => string
+  /** 고른 것을 가리키는 참조를 넣는다. 목록에서 하나를 골랐거나, 번호를 입력해 여럿을 골랐다. */
+  onChoose: (targetIds: readonly string[]) => void
   /** Esc를 누르거나 목록 밖을 눌러 그냥 닫을 때, 검색 칸에 입력한 글과 함께 부른다. */
   onCancel: (query: string, by: 'escape' | 'outside') => void
 }
@@ -62,6 +65,8 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
   let targets: readonly ReferenceTarget[] = []
   let visible: readonly ReferenceTarget[] = []
   let selected: ReferenceTarget | undefined
+  /** `3~5`처럼 여럿을 가리키는 번호를 입력해 고른 것. 아니면 undefined다. */
+  let chosen: readonly ReferenceTarget[] | undefined
   let query = ''
   const rows = new Map<ReferenceTarget, HTMLElement>()
   const listeners = new AbortController()
@@ -76,11 +81,21 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
   }
 
   const applyQuery = () => {
+    const ids = parseNumbers(targets, query)
+    if (ids !== undefined) {
+      chooseNumbers(ids)
+      return
+    }
+    chosen = undefined
     const filtered = filterTargets(targets, query)
     visible = filtered.targets
 
     const shown = new Set(visible)
-    for (const [target, row] of rows) row.hidden = !shown.has(target)
+    for (const [target, row] of rows) {
+      row.hidden = !shown.has(target)
+      // 번호로 여럿을 골랐다가 지운 것이면 그때 선택한 표시를 지운다.
+      row.setAttribute('aria-selected', 'false')
+    }
 
     list.hidden = visible.length === 0
     input.setAttribute('aria-expanded', String(visible.length > 0))
@@ -94,6 +109,25 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
     revealSelected('center')
   }
 
+  /** 번호로 여럿을 고른 것만 보여 주고 모두 선택한다. 넣을 수 없는 번호면 없다고 알린다. */
+  const chooseNumbers = (ids: readonly string[] | null) => {
+    select(undefined)
+    chosen = ids ? targets.filter(({ id }) => ids.includes(id)) : undefined
+    visible = chosen ?? []
+    const shown = new Set(visible)
+    for (const [target, row] of rows) {
+      row.hidden = !shown.has(target)
+      row.setAttribute('aria-selected', String(shown.has(target)))
+    }
+    list.hidden = visible.length === 0
+    input.setAttribute('aria-expanded', String(visible.length > 0))
+    message.hidden = false
+    message.textContent = ids
+      ? `Enter를 누르면 넣습니다: ${options.describe(ids)}`
+      : '맞는 예문이 없습니다.'
+    list.scrollTop = 0
+  }
+
   const revealSelected = (align: 'center' | 'nearest') => {
     const row = selected && rows.get(selected)
     if (!row) return
@@ -105,6 +139,7 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
   }
 
   const moveSelection = (step: -1 | 1) => {
+    if (chosen) return
     const next = selected && visible[visible.indexOf(selected) + step]
     if (!next) return
     select(next)
@@ -131,6 +166,7 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
   const setTargets = (newTargets: readonly ReferenceTarget[]) => {
     targets = newTargets
     selected = undefined
+    chosen = undefined
     rows.clear()
     targets.forEach((target, index) => rows.set(target, createRow(target, index)))
     list.replaceChildren(...rows.values())
@@ -156,7 +192,8 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
     if (event.key === 'ArrowUp') moveSelection(-1)
     else if (event.key === 'ArrowDown') moveSelection(1)
     else if (event.key === 'Enter') {
-      if (selected) options.onChoose(selected)
+      if (chosen) options.onChoose(chosen.map(({ id }) => id))
+      else if (selected) options.onChoose([selected.id])
     } else if (event.key === 'Escape') options.onCancel(input.value, 'escape')
     else return
     event.preventDefault()
@@ -169,7 +206,7 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
 
   list.addEventListener('click', (event) => {
     for (const [target, row] of rows) {
-      if (row.contains(event.target as Node)) options.onChoose(target)
+      if (row.contains(event.target as Node)) options.onChoose([target.id])
     }
   })
 

@@ -5,12 +5,18 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/p
 import { Transform } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
 import { fixJosa, readFinalSound } from '../numbering/josa'
-import { resolveReference, type Numbering, type NumberingSettings } from '../numbering/numbering'
-import { getNumbering, numberDocumentOutside } from './exampleNumbering'
+import {
+  resolveReference,
+  type Numbering,
+  type NumberingSettings,
+  type ReferenceSettings,
+} from '../numbering/numbering'
+import { getNumbering, getNumberingSettings, numberDocumentOutside } from './exampleNumbering'
 
 /** 참조 바로 뒤에 붙은 낱말. 띄어쓰기나 참조, 줄바꿈 앞에서 끝난다. */
 interface FollowingWord {
-  targetId: string
+  /** 낱말 앞에 있는 참조가 가리키는 것 */
+  targetIds: readonly string[]
   /** 낱말의 처음과 끝의 위치 */
   from: number
   to: number
@@ -90,7 +96,7 @@ export function adjustJosa(
   doc: ProseMirrorNode,
   settings: Readonly<NumberingSettings>,
 ): ProseMirrorNode {
-  const fixes = findFixes(doc, numberDocumentOutside(doc, settings), () => true)
+  const fixes = findFixes(doc, numberDocumentOutside(doc, settings), settings, () => true)
   if (fixes.length === 0) return doc
   const transform = new Transform(doc)
   applyFixes(transform, fixes)
@@ -106,20 +112,25 @@ function findFixesAfter(
   // 설정은 실행 취소로 되돌아가지 않으므로, 되돌아온 조사가 지금의 설정과 다를 수 있다.
   const isHistory = transactions.some(isHistoryTransaction)
   const oldNumbering = getNumbering(oldState)
+  const oldSettings = getNumberingSettings(oldState)
   const numbering = getNumbering(newState)
+  const settings = getNumberingSettings(newState)
   const { from, to } = newState.selection
-  const isRenumbered = (targetId: string) =>
-    oldNumbering.get(targetId)?.referenceText !== numbering.get(targetId)?.referenceText
+  const isRenumbered = (targetIds: readonly string[]) =>
+    resolveReference(oldNumbering, targetIds, oldSettings).text !==
+    resolveReference(numbering, targetIds, settings).text
   return findFixes(
     newState.doc,
     numbering,
-    (word) => isHistory || from > word.to || to < word.from || isRenumbered(word.targetId),
+    settings,
+    (word) => isHistory || from > word.to || to < word.from || isRenumbered(word.targetIds),
   )
 }
 
 function findFixes(
   doc: ProseMirrorNode,
   numbering: Numbering,
+  settings: Readonly<ReferenceSettings>,
   canFix: (word: FollowingWord) => boolean,
 ): JosaFix[] {
   const fixes: JosaFix[] = []
@@ -127,7 +138,9 @@ function findFixes(
     if (!block.isTextblock) return true
     block.forEach((node, offset, index) => {
       if (node.type.name !== 'reference') return
-      const { status, text } = resolveReference(numbering, node.attrs.targetId)
+      const { targetIds } = node.attrs
+      // 묶음·범위 참조는 마지막 번호나 기호로 읽는다.
+      const { status, text } = resolveReference(numbering, targetIds, settings)
       if (status === 'broken') return
       const sound = readFinalSound(text)
       if (sound === null) return
@@ -136,7 +149,7 @@ function findFixes(
       const chars = readWord(block, index + 1)
       const edit = fixJosa(chars.map(({ char }) => char).join(''), sound)
       if (!edit) return
-      if (!canFix({ targetId: node.attrs.targetId, from, to: from + chars.length })) return
+      if (!canFix({ targetIds, from, to: from + chars.length })) return
       fixes.push({
         from: from + edit.from,
         to: from + edit.to,

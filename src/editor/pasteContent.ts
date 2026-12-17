@@ -86,10 +86,13 @@ function renewIds(nodes: readonly ProseMirrorNode[], doc: ProseMirrorNode): Pros
 
   const renew = (node: ProseMirrorNode): ProseMirrorNode => {
     if (node.isText) return node
-    const { id, targetId } = node.attrs
     let { attrs } = node
-    if (renewed.has(id)) attrs = { ...attrs, id: renewed.get(id) }
-    if (renewed.has(targetId)) attrs = { ...attrs, targetId: renewed.get(targetId) }
+    if (renewed.has(attrs.id)) attrs = { ...attrs, id: renewed.get(attrs.id) }
+    if (node.type.name === 'reference') {
+      // 묶음·범위 참조는 가리키는 것마다 따로 본다. 함께 붙인 것만 사본을 가리킨다.
+      const targetIds: readonly string[] = attrs.targetIds
+      attrs = { ...attrs, targetIds: targetIds.map((target) => renewed.get(target) ?? target) }
+    }
     return node.type.create(attrs, node.children.map(renew), node.marks)
   }
   return nodes.map(renew)

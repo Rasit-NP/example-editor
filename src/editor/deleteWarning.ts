@@ -72,23 +72,23 @@ function askBefore(
   storage: WarningStorage,
 ): boolean {
   if (!tr.docChanged || isAllowed(tr)) return false
-  const lost = findLost(state, tr.doc)
+  const { lost, remaining } = findLost(state, tr.doc)
   if (lost.size === 0) return false
-  const broken = findBrokenBy(tr.doc, lost)
-  if (broken.length === 0) return false
+  const affected = findAffected(tr.doc, lost, remaining)
+  if (affected.length === 0) return false
   // 창을 띄운 편집에 딸려 온 것이다. 이미 묻고 있으므로 버린다.
   if (storage.dialog) return true
 
   const view = getView()
   const lostExamples = [...lost.values()].filter(({ kind }) => kind === 'example')
   // 참조하던 하위 예문만 사라지는지, 그것이 든 예문까지 사라지는지 가린다.
-  const losesExample = broken.some(({ number }) =>
-    lostExamples.some((example) => example.number === number),
+  const losesExample = affected.some(({ targets }) =>
+    targets.some(({ number }) => lostExamples.some((example) => example.number === number)),
   )
   const name = losesExample ? '예문' : '하위 예문'
   storage.dialog = openConfirmDialog({
     label: `${name} 지우기`,
-    message: `지우려는 ${name}을 참조하는 곳이 ${broken.length}군데 있습니다. 지우면 그 참조는 (??)로 표시됩니다.`,
+    message: `지우려는 ${name}을 참조하는 곳이 ${affected.length}군데 있습니다. ${explainResult(affected)}`,
     confirmLabel: '지우기',
     onClose: (confirmed) => {
       storage.dialog = null
@@ -115,24 +115,49 @@ function isAllowed(tr: Transaction): boolean {
   )
 }
 
-/** 지금 문서에는 있지만 `after`에는 없는 예문과 하위 예문을 찾는다. */
-function findLost(state: EditorState, after: ProseMirrorNode): Numbering {
+/** 지금 문서에는 있지만 `after`에는 없는 예문과 하위 예문, 그리고 `after`에 남는 것의 id를 찾는다. */
+function findLost(state: EditorState, after: ProseMirrorNode) {
   const lost = new Map(getNumbering(state))
+  const remaining = new Set<string>()
   after.descendants((node) => {
+    if (node.attrs.id) remaining.add(node.attrs.id)
     lost.delete(node.attrs.id)
     return !node.isTextblock
   })
-  return lost
+  return { lost: lost as Numbering, remaining: remaining as ReadonlySet<string> }
 }
 
-/** 사라지는 것 때문에 새로 오류가 되는 참조마다, 그 참조가 가리키던 것을 찾는다. */
-function findBrokenBy(after: ProseMirrorNode, lost: Numbering) {
-  const targets: (ExampleEntry | SubExampleEntry)[] = []
+/** 사라지는 것을 가리키는 참조 하나 */
+interface AffectedReference {
+  /** 이 참조가 가리키다가 사라지는 것 */
+  targets: (ExampleEntry | SubExampleEntry)[]
+  /** 가리키는 것이 하나도 남지 않아서 오류 참조가 되는지 */
+  isBroken: boolean
+}
+
+/** 사라지는 것을 가리키는 참조를 찾는다. 묶음·범위 참조는 일부만 사라져도 넣는다. */
+function findAffected(
+  after: ProseMirrorNode,
+  lost: Numbering,
+  remaining: ReadonlySet<string>,
+): AffectedReference[] {
+  const affected: AffectedReference[] = []
   after.descendants(({ type, attrs }) => {
-    const target = type.name === 'reference' ? lost.get(attrs.targetId) : undefined
-    if (target) targets.push(target)
+    if (type.name !== 'reference') return
+    const targetIds: readonly string[] = attrs.targetIds
+    const targets = targetIds.flatMap((id) => lost.get(id) ?? [])
+    if (targets.length === 0) return
+    affected.push({ targets, isBroken: !targetIds.some((id) => remaining.has(id)) })
   })
-  return targets
+  return affected
+}
+
+/** 지운 뒤에 참조가 어떻게 보이는지 알린다. */
+function explainResult(affected: readonly AffectedReference[]): string {
+  const brokenCount = affected.filter(({ isBroken }) => isBroken).length
+  if (brokenCount === affected.length) return '지우면 그 참조는 (??)로 표시됩니다.'
+  if (brokenCount === 0) return '지우면 그 참조에서 빠지고, 남은 것만 표시됩니다.'
+  return '지우면 그 참조에서 빠지고, 가리키는 것이 모두 없어지는 참조는 (??)로 표시됩니다.'
 }
 
 /**

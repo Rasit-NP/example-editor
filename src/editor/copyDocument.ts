@@ -2,7 +2,7 @@ import type { Editor } from '@tiptap/core'
 import { writeClipboard } from './clipboard'
 import { finishComposition } from './composition'
 import { openConfirmDialog, openNoticeDialog } from './confirmDialog'
-import { getBrokenReferences, getNumbering } from './exampleNumbering'
+import { getBrokenReferences, getNumbering, getNumberingSettings } from './exampleNumbering'
 
 /**
  * 문서 전체를 한글에 붙일 글로 복사한다. 복사했으면 true다.
@@ -15,8 +15,9 @@ export async function copyDocument(editor: Editor): Promise<boolean> {
   const { length } = getBrokenReferences(view.state)
   if (length > 0 && !(await confirmBroken(editor, length))) return false
 
+  const { state } = view
   const isCopied = copyWith((data) =>
-    writeClipboard(data, view.state.doc.children, getNumbering(view.state)),
+    writeClipboard(data, state.doc.children, getNumbering(state), getNumberingSettings(state)),
   )
   if (!isCopied) {
     openNoticeDialog('복사 안내', '복사하지 못했습니다. [전체 복사]를 다시 눌러 주세요.', () =>

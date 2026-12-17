@@ -6,6 +6,9 @@ export interface ExampleSummary {
   subExampleIds: readonly string[]
 }
 
+/** 이어진 두 개를 묶음 `(1가, 나)`과 범위 `(1가~나)` 중 어느 것으로 보일지 */
+export type PairStyle = 'list' | 'range'
+
 /** 표기 설정. 형식에서 `{n}`은 예문 번호, `{s}`는 하위 예문 기호로 바뀐다. */
 export interface NumberingSettings {
   labelScheme: LabelScheme
@@ -17,6 +20,12 @@ export interface NumberingSettings {
   exampleReferenceFormat: string
   /** 하위 예문을 가리키는 참조의 형식 */
   subExampleReferenceFormat: string
+  /** 묶음·범위 참조에서 범위의 처음과 끝 사이에 넣는 기호 */
+  rangeSymbol: string
+  /** 묶음·범위 참조에서 떨어진 것끼리 사이에 넣는 글 */
+  listSeparator: string
+  /** 묶음·범위 참조에서 이어진 두 개를 보이는 방법 */
+  pairStyle: PairStyle
 }
 
 export const DEFAULT_NUMBERING_SETTINGS: Readonly<NumberingSettings> = {
@@ -25,6 +34,9 @@ export const DEFAULT_NUMBERING_SETTINGS: Readonly<NumberingSettings> = {
   subExampleFormat: '{s}.',
   exampleReferenceFormat: '({n})',
   subExampleReferenceFormat: '({n}{s})',
+  rangeSymbol: '~',
+  listSeparator: ', ',
+  pairStyle: 'list',
 }
 
 interface EntryTexts {
@@ -43,6 +55,8 @@ export interface SubExampleEntry extends EntryTexts {
   kind: 'subExample'
   /** 이 하위 예문이 들어 있는 예문의 번호 */
   number: number
+  /** 예문 안에서 몇 번째 하위 예문인지. 1부터 센다. */
+  order: number
   label: string
 }
 
@@ -74,10 +88,12 @@ export function computeNumbering(
     })
 
     example.subExampleIds.forEach((id, subExampleIndex) => {
-      const label = getLabel(settings.labelScheme, subExampleIndex + 1)
+      const order = subExampleIndex + 1
+      const label = getLabel(settings.labelScheme, order)
       numbering.set(id, {
         kind: 'subExample',
         number,
+        order,
         label,
         displayText: applyFormat(settings.subExampleFormat, number, label),
         referenceText: applyFormat(settings.subExampleReferenceFormat, number, label),
@@ -88,12 +104,75 @@ export function computeNumbering(
   return numbering
 }
 
-/** 참조가 보여 줄 글자를 구한다. 대상이 없으면 오류 참조로 알린다. */
-export function resolveReference(numbering: Numbering, targetId: string): ResolvedReference {
-  const target = numbering.get(targetId)
-  return target
-    ? { status: 'ok', text: target.referenceText }
-    : { status: 'broken', text: BROKEN_REFERENCE_TEXT }
+/** 참조의 글자를 만드는 데 쓰는 표기 설정 */
+export type ReferenceSettings = Pick<
+  NumberingSettings,
+  | 'exampleReferenceFormat'
+  | 'subExampleReferenceFormat'
+  | 'rangeSymbol'
+  | 'listSeparator'
+  | 'pairStyle'
+>
+
+type Entry = ExampleEntry | SubExampleEntry
+
+/**
+ * 참조가 보여 줄 글자를 구한다. 가리키는 것 가운데 문서에 있는 것만 문서 순서로 늘어놓고,
+ * 이어진 것은 범위로, 떨어진 것은 묶음으로 보인다. 하나도 없으면 오류 참조로 알린다.
+ */
+export function resolveReference(
+  numbering: Numbering,
+  targetIds: readonly string[],
+  settings: Readonly<ReferenceSettings>,
+): ResolvedReference {
+  const entries = [...new Set(targetIds)]
+    .map((id) => numbering.get(id))
+    .filter((entry) => entry !== undefined)
+    .sort((a, b) => a.number - b.number || orderOf(a) - orderOf(b))
+  if (entries.length === 0) return { status: 'broken', text: BROKEN_REFERENCE_TEXT }
+
+  const { exampleReferenceFormat, subExampleReferenceFormat, listSeparator } = settings
+  const chunks: string[] = []
+  for (const group of splitWhile(entries, isSameChunk)) {
+    const first = group[0]!
+    if (first.kind === 'example') {
+      for (const run of splitWhile(group, (a, b) => b.number === a.number + 1)) {
+        const texts = run.map(({ number }) => applyFormat(exampleReferenceFormat, number))
+        chunks.push(...joinRun(texts, settings))
+      }
+    } else {
+      const runs = splitWhile(group as SubExampleEntry[], (a, b) => b.order === a.order + 1)
+      const labels = runs.flatMap((run) => joinRun(run.map(({ label }) => label), settings))
+      chunks.push(applyFormat(subExampleReferenceFormat, first.number, labels.join(listSeparator)))
+    }
+  }
+  return { status: 'ok', text: chunks.join(listSeparator) }
+}
+
+/** 문서 안의 순서를 비교할 값. 예문은 그 예문의 하위 예문보다 앞이다. */
+function orderOf(entry: Entry): number {
+  return entry.kind === 'subExample' ? entry.order : 0
+}
+
+/** 한 덩어리로 보일 것끼리인지 본다. 예문은 예문끼리, 하위 예문은 같은 예문의 것끼리 모은다. */
+function isSameChunk(a: Entry, b: Entry): boolean {
+  return a.kind === b.kind && (a.kind === 'example' || a.number === b.number)
+}
+
+/** 이어진 것을 범위 하나로 줄인다. 둘이면 설정에 따라 묶음으로 둔다. */
+function joinRun(texts: readonly string[], settings: Readonly<ReferenceSettings>): string[] {
+  const isRange = texts.length >= 3 || (texts.length === 2 && settings.pairStyle === 'range')
+  return isRange ? [`${texts[0]}${settings.rangeSymbol}${texts.at(-1)}`] : [...texts]
+}
+
+/** 바로 앞의 것과 `belongs`가 참인 동안 같은 무리에 넣는다. 순서는 그대로다. */
+function splitWhile<T>(items: readonly T[], belongs: (previous: T, next: T) => boolean): T[][] {
+  const groups: T[][] = []
+  items.forEach((item, index) => {
+    if (index > 0 && belongs(items[index - 1]!, item)) groups.at(-1)!.push(item)
+    else groups.push([item])
+  })
+  return groups
 }
 
 /** 형식의 `{n}`과 `{s}`를 채운다. 기호가 없는 예문의 형식에 쓴 `{s}`는 그대로 둔다. */

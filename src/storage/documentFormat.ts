@@ -5,8 +5,12 @@ import { parseNumberingSettings } from '../numbering/settings'
 export const FILE_EXTENSION = '.yemun'
 
 const FORMAT = 'example-editor'
-/** 예전 프로그램이 읽을 수 없게 형식을 바꿀 때마다 올리고, `parseDocument`에서 이전 버전도 읽게 한다. */
-const VERSION = 1
+/**
+ * 예전 프로그램이 읽을 수 없게 형식을 바꿀 때마다 올리고, `parseDocument`에서 이전 버전도 읽게 한다.
+ * - 1: 참조가 하나만 가리킨다 (`targetId`).
+ * - 2: 참조가 여럿을 가리킨다 (`targetIds`). 묶음·범위 참조 (D-68).
+ */
+const VERSION = 2
 
 export interface StoredDocument {
   /** 문서 내용의 JSON. 편집기가 읽을 수 있는 내용인지는 `readDocument`에서 본다. */
@@ -37,8 +41,33 @@ export function parseDocument(text: string | null): StoredDocument {
       '더 새로운 예문 편집기에서 저장한 파일입니다. 이 페이지를 새로 고친 다음 다시 열어 주세요.',
     )
   }
-  if (version !== VERSION) throw new DocumentFormatError('파일이 망가졌습니다.')
-  return { document, settings: parseNumberingSettings(settings) }
+  if (version !== 1 && version !== VERSION) throw new DocumentFormatError('파일이 망가졌습니다.')
+  return {
+    document: version === 1 ? upgradeReferences(document) : document,
+    settings: parseNumberingSettings(settings),
+  }
+}
+
+/**
+ * 하나만 가리키던 참조(`targetId`)를 여럿을 가리키는 모양(`targetIds`)으로 바꾼 JSON을 돌려준다.
+ * 버전 1 파일과, 이 버전이 나오기 전에 열어 둔 탭에서 복사한 내용에 쓴다. 받은 값은 바꾸지 않는다.
+ * 그 밖의 것은 그대로 두므로, 읽을 수 없는 내용은 편집기가 읽을 때 가려진다.
+ */
+export function upgradeReferences(json: unknown): unknown {
+  if (Array.isArray(json)) return json.map(upgradeReferences)
+  if (typeof json !== 'object' || json === null) return json
+  const node = json as Record<string, unknown>
+  const upgraded: Record<string, unknown> = { ...node }
+  if (Array.isArray(node.content)) upgraded.content = node.content.map(upgradeReferences)
+
+  const attrs = node.attrs as Record<string, unknown> | undefined
+  if (node.type === 'reference' && typeof attrs === 'object' && attrs !== null) {
+    const { targetId, ...rest } = attrs
+    if (Object.hasOwn(attrs, 'targetId') && (typeof targetId === 'string' || targetId === null)) {
+      upgraded.attrs = { ...rest, targetIds: targetId === null ? [] : [targetId] }
+    }
+  }
+  return upgraded
 }
 
 function parseObject(text: string): Record<string, unknown> | null {

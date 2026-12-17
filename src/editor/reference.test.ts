@@ -17,7 +17,7 @@ function open(...lines: string[]) {
 function targetIds(): string[] {
   const ids: string[] = []
   test.editor.state.doc.descendants((node) => {
-    if (node.type.name === 'reference') ids.push(node.attrs.targetId)
+    if (node.type.name === 'reference') ids.push(...node.attrs.targetIds)
   })
   return ids
 }
@@ -48,7 +48,7 @@ describe('참조 표시', () => {
   it('번호는 저장하지 않고 대상의 id만 저장한다', () => {
     open('|[(1)]', '(1) 하나')
     const reference = test.editor.state.doc.firstChild?.firstChild
-    expect(reference?.attrs).toEqual({ targetId: test.ids()[0] })
+    expect(reference?.attrs).toEqual({ targetIds: [test.ids()[0]] })
     expect(test.editor.state.doc.textContent).toBe('하나')
     expect(test.editor.getHTML()).not.toContain('(1)')
   })

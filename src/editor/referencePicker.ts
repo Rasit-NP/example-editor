@@ -10,10 +10,11 @@ import {
   type EditorState,
 } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
+import { resolveReference } from '../numbering/numbering'
 import { afterComposition } from './composition'
 import { startAction } from './exampleCommands'
 import { runCommand } from './exampleKeymap'
-import { getNumbering } from './exampleNumbering'
+import { getNumbering, getNumberingSettings } from './exampleNumbering'
 import { ExampleSelection } from './exampleSelection'
 import { createReference } from './reference'
 import { createReferencePopup, isReferenceShortcut, type ReferencePopup } from './referencePopup'
@@ -157,7 +158,9 @@ function showPopup(view: EditorView) {
       targets: listTargets(view.state),
       initialId: findExampleBefore(view.state.doc, to),
       getAnchor: () => view.coordsAtPos(pickerKey.getState(view.state)?.to ?? to),
-      onChoose: ({ id }) => insertReference(view, id),
+      describe: (ids) =>
+        resolveReference(getNumbering(view.state), ids, getNumberingSettings(view.state)).text,
+      onChoose: (ids) => insertReference(view, ids),
       onCancel: (query, by) => cancel(view, query, by === 'escape'),
     })
     popup.focus()
@@ -178,7 +181,7 @@ function showPopup(view: EditorView) {
   }
 }
 
-function insertReference(view: EditorView, targetId: string) {
+function insertReference(view: EditorView, targetIds: readonly string[]) {
   // 초점이 편집기에 있어야 커서를 따라 화면이 넘어간다.
   view.focus()
   const { state } = view
@@ -187,7 +190,7 @@ function insertReference(view: EditorView, targetId: string) {
 
   const { from, to } = place
   const marks = state.storedMarks ?? state.doc.resolve(to).marks()
-  const tr = startAction(state).replaceWith(from, to, createReference(state.schema, targetId, marks))
+  const tr = startAction(state).replaceWith(from, to, createReference(state.schema, targetIds, marks))
   tr.setSelection(TextSelection.create(tr.doc, from + 1)).setMeta(pickerKey, null)
   view.dispatch(tr.scrollIntoView())
   // 이어서 입력하는 글과도 따로 실행 취소되게 한다.
