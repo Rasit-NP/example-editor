@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_NUMBERING_SETTINGS } from './numbering/numbering'
 import { serializeDocument } from './storage/documentFormat'
 import { MemoryRecovery } from './storage/memoryRecovery'
@@ -23,6 +23,9 @@ afterEach(() => {
   document.body.replaceChildren()
   localStorage.clear()
 })
+
+// 편집기는 초점을 얻고 20ms 뒤에 선택을 맞춘다. 테스트 환경이 사라진 뒤에 실행되지 않게 기다린다.
+afterAll(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
 /** 페이지를 새로 연다. */
 async function openPage() {
