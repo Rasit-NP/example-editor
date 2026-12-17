@@ -1,3 +1,4 @@
+import type { Editor } from '@tiptap/core'
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_NUMBERING_SETTINGS } from './numbering/numbering'
 import { serializeDocument } from './storage/documentFormat'
@@ -20,11 +21,16 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  // 페이지마다 만든 편집기를 정리한다. Tiptap은 편집 영역 요소에 편집기를 붙여 둔다.
+  for (const element of document.querySelectorAll<HTMLElement & { editor?: Editor }>('.tiptap')) {
+    element.editor?.destroy()
+  }
   document.body.replaceChildren()
   localStorage.clear()
 })
 
-// 편집기는 초점을 얻고 20ms 뒤에 선택을 맞춘다. 테스트 환경이 사라진 뒤에 실행되지 않게 기다린다.
+// 편집기는 초점을 얻고 20ms 뒤에 선택을 맞춘다. 정리한 뒤에도 남은 그 타이머가
+// 테스트 환경이 사라진 다음에 실행되지 않게 기다린다.
 afterAll(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
 /** 페이지를 새로 연다. */
