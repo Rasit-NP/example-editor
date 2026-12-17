@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFileBar } from './fileBar'
 import { openHelpOnFirstVisit } from './helpDialog'
 import { MemoryFiles } from '../storage/memoryFiles'
+import { readSeenUpdate } from '../storage/updateRecord'
 import { TestEditor } from './testEditor'
 import { createToolbar } from './toolbar'
+import { UPDATE_NOTES } from './updateNotes'
 
 let test: TestEditor
 let toolbar: HTMLElement
@@ -40,7 +42,7 @@ function close() {
   test.dialog()!.querySelector('button')!.click()
 }
 
-const content = () => test.dialog()!.querySelector<HTMLElement>('.help-content')!
+const content = () => test.dialog()!.querySelector<HTMLElement>('.reading-content')!
 
 describe('도움말 창', () => {
   it('버튼을 누르면 정한 묶음을 순서대로 보여 준다', async () => {
@@ -54,6 +56,7 @@ describe('도움말 창', () => {
       '글자 모양',
       '저장',
       '한글로 옮기기',
+      '최근에 바뀐 것',
     ])
     expect(content().textContent).not.toContain('`')
     expect(document.activeElement).toBe(content())
@@ -144,6 +147,16 @@ describe('도움말 창', () => {
     close()
     expect(test.lines()).toEqual(['한|'])
   })
+
+  it('맨 아래의 "최근에 바뀐 것"에서 업데이트 알림을 최신 버전부터 다시 볼 수 있다', async () => {
+    start('문단|')
+    await openHelp()
+    const recent = [...content().querySelectorAll('section')].at(-1)!
+    const versions = [...recent.querySelectorAll('h4')].map((h) => h.textContent)
+    expect(versions).toEqual(UPDATE_NOTES.map(({ version }) => `${version} 버전`))
+    expect(versions).toContain('1.1.0 버전')
+    expect(recent.textContent).toContain(UPDATE_NOTES[0]!.items[0])
+  })
 })
 
 describe('처음 열 때의 도움말', () => {
@@ -152,7 +165,13 @@ describe('처음 열 때의 도움말', () => {
     openHelpOnFirstVisit(test.editor)
     test.dialog()!.dispatchEvent(new Event('cancel'))
     expect(document.activeElement).toBe(test.dom)
-    openHelpOnFirstVisit(test.editor)
+    expect(openHelpOnFirstVisit(test.editor)).toBe(false)
     expect(test.dialog()).toBeNull()
+  })
+
+  it('지금까지의 업데이트 알림을 본 것으로 남긴다', () => {
+    start('문단|')
+    expect(openHelpOnFirstVisit(test.editor)).toBe(true)
+    expect(readSeenUpdate()).toBe(UPDATE_NOTES[0]!.version)
   })
 })

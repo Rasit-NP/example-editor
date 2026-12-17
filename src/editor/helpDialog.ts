@@ -1,6 +1,8 @@
 import type { Editor } from '@tiptap/core'
 import { claimFirstHelp } from '../storage/helpRecord'
-import { openModal } from './modalDialog'
+import { openReadingDialog } from './readingDialog'
+import { createNoteSection, markUpdatesSeen } from './updateDialog'
+import { UPDATE_NOTES } from './updateNotes'
 
 interface HelpSection {
   title: string
@@ -71,41 +73,29 @@ const SECTIONS: readonly HelpSection[] = [
 
 /** 도움말 창을 띄운다. 닫으면 편집기로 돌아간다. 문서와 선택은 바꾸지 않는다. */
 export function openHelpDialog(editor: Editor) {
-  const dom = document.createElement('dialog')
-  dom.className = 'settings-dialog help-dialog'
-  const title = document.createElement('h2')
-  title.id = 'help-title'
-  title.textContent = '도움말'
-  dom.setAttribute('aria-labelledby', title.id)
-
-  // 창이 화면보다 길면 제목과 [닫기]는 두고 이 안에서만 스크롤한다. 초점을 두어야 키보드로 스크롤된다.
-  const content = document.createElement('div')
-  content.className = 'help-content'
-  content.tabIndex = 0
-  content.setAttribute('role', 'region')
-  content.setAttribute('aria-label', '도움말 내용')
-  content.append(...SECTIONS.map(createSection))
-
-  const buttons = document.createElement('div')
-  buttons.className = 'settings-buttons'
-  const closeButton = document.createElement('button')
-  closeButton.type = 'button'
-  closeButton.textContent = '닫기'
-  closeButton.addEventListener('click', () => modal.close())
-  buttons.append(closeButton)
-  dom.append(title, content, buttons)
-
-  const modal = openModal(dom, () => {
-    if (!editor.isDestroyed) editor.view.focus()
-  })
-  // 제목이나 빈 곳을 누르면 초점이 창으로 간다. 그 뒤에도 키보드로 스크롤할 수 있게 한다.
-  dom.addEventListener('focus', () => content.focus({ preventScroll: true }))
-  content.focus()
+  const content = [...SECTIONS.map(createSection)]
+  if (UPDATE_NOTES.length > 0) content.push(createRecentSection())
+  openReadingDialog(editor, { name: 'help', title: '도움말', content })
 }
 
-/** 이 PC에서 에디터를 처음 열었으면 도움말 창을 띄운다. */
-export function openHelpOnFirstVisit(editor: Editor) {
-  if (claimFirstHelp()) openHelpDialog(editor)
+/**
+ * 이 PC에서 에디터를 처음 열었으면 도움말 창을 띄우고 true를 돌려준다.
+ * 처음 쓰는 사람에게는 업데이트 알림을 보여 주지 않도록, 지금까지의 알림을 본 것으로 남긴다.
+ */
+export function openHelpOnFirstVisit(editor: Editor): boolean {
+  if (!claimFirstHelp()) return false
+  markUpdatesSeen()
+  openHelpDialog(editor)
+  return true
+}
+
+/** 맨 아래의 "최근에 바뀐 것". 업데이트 알림의 내용을 최신 버전부터 다시 보여 준다. */
+function createRecentSection(): HTMLElement {
+  const section = document.createElement('section')
+  const heading = document.createElement('h3')
+  heading.textContent = '최근에 바뀐 것'
+  section.append(heading, ...UPDATE_NOTES.map((note) => createNoteSection(note, 'h4')))
+  return section
 }
 
 function createSection({ title, keys = [], notes = [] }: HelpSection): HTMLElement {
