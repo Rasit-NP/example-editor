@@ -68,11 +68,11 @@ export function getNumberingSettings(state: EditorState): Readonly<NumberingSett
 
 /**
  * 표기 설정을 바꾸고 문서 전체의 번호와 참조를 다시 그린다. 이미 같은 설정이면 아무 일도 하지 않는다.
- * 문서를 고치는 것이 아니므로 실행 취소 기록에 남지 않는다.
+ * 실행 취소로 되돌아가지 않도록 실행 취소 기록에 남기지 않는다. 그때 맞춘 조사도 남지 않는다.
  */
 export function setNumberingSettings({ view }: Editor, settings: Readonly<NumberingSettings>) {
   if (isSameSettings(settings, getNumberingSettings(view.state))) return
-  view.dispatch(view.state.tr.setMeta(numberingKey, { ...settings }))
+  view.dispatch(view.state.tr.setMeta(numberingKey, { ...settings }).setMeta('addToHistory', false))
 }
 
 /** 표기 설정이 바뀔 때마다 새 설정을 알린다. 돌려준 함수를 부르면 그만 알린다. */
@@ -109,10 +109,15 @@ export function isBrokenReference(decorations: readonly Decoration[]): boolean {
   return decorations.some(({ spec }) => spec.broken === true)
 }
 
-function numberDocument(
+/** 편집기를 거치지 않은 문서의 번호와 기호를 구한다. */
+export function numberDocumentOutside(
   doc: ProseMirrorNode,
   settings: Readonly<NumberingSettings>,
-): NumberingState {
+): Numbering {
+  return computeNumbering(summarizeExamples(doc).examples, settings)
+}
+
+function summarizeExamples(doc: ProseMirrorNode) {
   const examples: ExampleSummary[] = []
   const numbered: { id: string; from: number; to: number }[] = []
 
@@ -129,7 +134,14 @@ function numberDocument(
     })
     examples.push({ id: example.attrs.id, subExampleIds })
   })
+  return { examples, numbered }
+}
 
+function numberDocument(
+  doc: ProseMirrorNode,
+  settings: Readonly<NumberingSettings>,
+): NumberingState {
+  const { examples, numbered } = summarizeExamples(doc)
   const numbering = computeNumbering(examples, settings)
   const decorations = numbered.map(({ id, from, to }) =>
     Decoration.node(from, to, {}, { displayText: numbering.get(id)?.displayText }),
