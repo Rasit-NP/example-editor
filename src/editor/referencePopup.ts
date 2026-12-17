@@ -1,4 +1,4 @@
-import { filterTargets, parseNumbers, type ReferenceTarget } from './referenceTargets'
+import { filterTargets, formatNumbers, parseNumbers, type ReferenceTarget } from './referenceTargets'
 
 /** 목록과 커서 줄 사이의 거리(px) */
 const ANCHOR_GAP = 4
@@ -19,10 +19,12 @@ interface PopupOptions {
   targets: readonly ReferenceTarget[]
   /** 검색어가 없을 때 선택되어 있을 항목. 없으면 첫 항목을 선택한다. */
   initialId: string | undefined
+  /** 이미 넣은 참조를 고치려고 열었으면 그 참조가 지금 가리키는 것. 고른 채로 연다. */
+  initialIds?: readonly string[]
   getAnchor: () => Anchor
-  /** 여러 개를 가리키는 참조가 보일 글자. 번호를 입력해 여럿을 고르는 동안 미리 보여 준다. */
+  /** 여러 개를 가리키는 참조가 보일 글자. 여럿을 고르는 동안 미리 보여 준다. */
   describe: (targetIds: readonly string[]) => string
-  /** 고른 것을 가리키는 참조를 넣는다. 목록에서 하나를 골랐거나, 번호를 입력해 여럿을 골랐다. */
+  /** 고른 것을 가리키는 참조를 넣는다. 하나를 골랐거나, 번호를 입력하거나 Ctrl·Shift로 여럿을 골랐다. */
   onChoose: (targetIds: readonly string[]) => void
   /** Esc를 누르거나 목록 밖을 눌러 그냥 닫을 때, 검색 칸에 입력한 글과 함께 부른다. */
   onCancel: (query: string, by: 'escape' | 'outside') => void
@@ -46,6 +48,7 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
   list.id = 'reference-list'
   list.setAttribute('role', 'listbox')
   list.setAttribute('aria-label', '예문 목록')
+  list.setAttribute('aria-multiselectable', 'true')
 
   const input = document.createElement('input')
   input.type = 'text'
@@ -64,72 +67,136 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
 
   let targets: readonly ReferenceTarget[] = []
   let visible: readonly ReferenceTarget[] = []
-  let selected: ReferenceTarget | undefined
-  /** `3~5`처럼 여럿을 가리키는 번호를 입력해 고른 것. 아니면 undefined다. */
-  let chosen: readonly ReferenceTarget[] | undefined
+  /** 고른 것. 문서 순서다. 둘 이상이면 Enter로 모두 넣는다. */
+  let picked: readonly ReferenceTarget[] = []
+  /** 키보드로 옮겨 다니는 항목. 하나만 골랐으면 그것이다. */
+  let active: ReferenceTarget | undefined
+  /** Shift로 넓히는 범위의 시작 */
+  let anchor: ReferenceTarget | undefined
+  /** `3~5`처럼 여럿을 가리키는 번호를 입력해서 목록에 그것만 보이는 상태 */
+  let byNumbers = false
+  /** 검색 칸의 글 */
   let query = ''
+  /** 목록에 보이는 항목을 정한 검색어. 여러 개를 골랐다가 하나로 돌아오면 검색 칸에 되돌린다. */
+  let baseQuery = ''
   const rows = new Map<ReferenceTarget, HTMLElement>()
   const listeners = new AbortController()
 
-  const select = (target: ReferenceTarget | undefined) => {
-    if (selected) rows.get(selected)?.setAttribute('aria-selected', 'false')
-    selected = target
-    const row = target && rows.get(target)
-    row?.setAttribute('aria-selected', 'true')
+  const setInput = (text: string) => {
+    input.value = text
+    query = text
+  }
+
+  /** 고른 것과 그 안내를 화면에 보여 준다. */
+  const render = () => {
+    const shown = new Set(picked)
+    for (const [target, row] of rows) row.setAttribute('aria-selected', String(shown.has(target)))
+    const row = active && rows.get(active)
     if (row) input.setAttribute('aria-activedescendant', row.id)
     else input.removeAttribute('aria-activedescendant')
+
+    list.hidden = visible.length === 0
+    input.setAttribute('aria-expanded', String(visible.length > 0))
+    const isMany = picked.length > 1 || (byNumbers && picked.length > 0)
+    message.hidden = !isMany && visible.length > 0
+    if (isMany) message.textContent = `Enter를 누르면 넣습니다: ${options.describe(ids())}`
+    else if (visible.length > 0) message.textContent = ''
+    else if (byNumbers || targets.length > 0) message.textContent = '맞는 예문이 없습니다.'
+    else message.textContent = '예문이 없습니다.'
+  }
+
+  const ids = () => picked.map(({ id }) => id)
+
+  const showRows = () => {
+    const shown = new Set(visible)
+    for (const [target, row] of rows) row.hidden = !shown.has(target)
   }
 
   const applyQuery = () => {
-    const ids = parseNumbers(targets, query)
-    if (ids !== undefined) {
-      chooseNumbers(ids)
+    baseQuery = query
+    const numbers = parseNumbers(targets, query)
+    if (numbers !== undefined) {
+      // 번호로 고른 것만 보여 주고 모두 고른다. 넣을 수 없는 번호면 없다고 알린다.
+      byNumbers = true
+      picked = numbers ? targets.filter(({ id }) => numbers.includes(id)) : []
+      visible = picked
+      active = undefined
+      anchor = picked[0]
+      showRows()
+      render()
+      list.scrollTop = 0
       return
     }
-    chosen = undefined
+    byNumbers = false
     const filtered = filterTargets(targets, query)
     visible = filtered.targets
-
-    const shown = new Set(visible)
-    for (const [target, row] of rows) {
-      row.hidden = !shown.has(target)
-      // 번호로 여럿을 골랐다가 지운 것이면 그때 선택한 표시를 지운다.
-      row.setAttribute('aria-selected', 'false')
-    }
-
-    list.hidden = visible.length === 0
-    input.setAttribute('aria-expanded', String(visible.length > 0))
-    message.hidden = visible.length > 0
-    message.textContent =
-      visible.length > 0 ? '' : targets.length > 0 ? '맞는 예문이 없습니다.' : '예문이 없습니다.'
-
+    showRows()
     const initial = query.trim() === '' && visible.find(({ id }) => id === options.initialId)
-    select(filtered.exact ?? (initial || visible[0]))
+    pickOne(filtered.exact ?? (initial || visible[0]))
+    render()
     // 앞뒤의 예문도 함께 보이게 가운데에 둔다.
-    revealSelected('center')
+    revealActive('center')
   }
 
-  /** 번호로 여럿을 고른 것만 보여 주고 모두 선택한다. 넣을 수 없는 번호면 없다고 알린다. */
-  const chooseNumbers = (ids: readonly string[] | null) => {
-    select(undefined)
-    chosen = ids ? targets.filter(({ id }) => ids.includes(id)) : undefined
-    visible = chosen ?? []
-    const shown = new Set(visible)
-    for (const [target, row] of rows) {
-      row.hidden = !shown.has(target)
-      row.setAttribute('aria-selected', String(shown.has(target)))
-    }
-    list.hidden = visible.length === 0
-    input.setAttribute('aria-expanded', String(visible.length > 0))
-    message.hidden = false
-    message.textContent = ids
-      ? `Enter를 누르면 넣습니다: ${options.describe(ids)}`
-      : '맞는 예문이 없습니다.'
-    list.scrollTop = 0
+  const pickOne = (target: ReferenceTarget | undefined) => {
+    picked = target ? [target] : []
+    active = target
+    anchor = target
   }
 
-  const revealSelected = (align: 'center' | 'nearest') => {
-    const row = selected && rows.get(selected)
+  /**
+   * Ctrl이나 Shift로 고른 것을 바꾼다. 여러 개를 고른 동안에는 검색 칸에 그 번호를 보여 주고,
+   * 하나로 돌아오면 검색 칸을 원래 검색어로 되돌린다.
+   */
+  const changePicks = (next: readonly ReferenceTarget[], nextActive: ReferenceTarget) => {
+    picked = targets.filter((target) => next.includes(target))
+    active = picked.length === 1 ? picked[0] : nextActive
+    if (picked.length > 1) setInput(formatNumbers(targets, ids()))
+    else if (byNumbers) {
+      // 번호로 고른 것만 보이던 목록이면, 남은 하나의 번호를 입력한 것처럼 다시 찾는다.
+      setInput(formatNumbers(targets, ids()))
+      applyQuery()
+      return
+    } else setInput(baseQuery)
+    render()
+    revealActive('nearest')
+  }
+
+  /** `from`부터 `to`까지 목록에 보이는 것 가운데 `from`과 같은 종류인 것과 `to` */
+  const range = (from: ReferenceTarget, to: ReferenceTarget): ReferenceTarget[] => {
+    const start = visible.indexOf(from)
+    const end = visible.indexOf(to)
+    const between = visible.slice(Math.min(start, end), Math.max(start, end) + 1)
+    return between.filter((target) => target.kind === from.kind || target === to)
+  }
+
+  const toggle = (target: ReferenceTarget) => {
+    if (!picked.includes(target)) changePicks([...picked, target], target)
+    // 하나뿐인 것은 빼지 않는다. 고른 것이 없으면 Enter로 넣을 것이 없다.
+    else if (picked.length > 1) changePicks(picked.filter((one) => one !== target), target)
+    anchor = target
+  }
+
+  const extendTo = (target: ReferenceTarget) => {
+    changePicks(range(anchor ?? target, target), target)
+  }
+
+  /** 고친다고 열었을 때 지금 가리키는 것을 고르고 검색 칸에 그 번호를 채운다. */
+  const pickIds = (initialIds: readonly string[], selectInput = false) => {
+    const found = targets.filter(({ id }) => initialIds.includes(id))
+    if (found.length === 0) return
+    picked = found
+    active = found.at(-1)
+    anchor = found[0]
+    setInput(formatNumbers(targets, ids()))
+    render()
+    revealActive('center')
+    // 바로 새 번호를 입력하면 채운 번호를 바꾸게 한다.
+    if (selectInput) input.select()
+  }
+
+  const revealActive = (align: 'center' | 'nearest') => {
+    const row = active && rows.get(active)
     if (!row) return
     const above = row.offsetTop
     const below = above + row.offsetHeight - list.clientHeight
@@ -138,12 +205,28 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
     else if (list.scrollTop < below) list.scrollTop = below
   }
 
-  const moveSelection = (step: -1 | 1) => {
-    if (chosen) return
-    const next = selected && visible[visible.indexOf(selected) + step]
-    if (!next) return
-    select(next)
-    revealSelected('nearest')
+  /** ↑, ↓: 하나를 골라 옮긴다. 여러 개를 골랐으면 옮긴 하나만 남긴다. */
+  const moveActive = (step: -1 | 1) => {
+    if (byNumbers || !active) return
+    const next = visible[visible.indexOf(active) + step]
+    if (picked.length > 1) {
+      anchor = next ?? active
+      changePicks([anchor], anchor)
+    } else if (next) {
+      pickOne(next)
+      render()
+      revealActive('nearest')
+    }
+  }
+
+  /** Shift+↑, Shift+↓: 범위의 시작과 같은 종류의 다음 항목까지 넓히거나 줄인다. */
+  const extendActive = (step: -1 | 1) => {
+    if (byNumbers || !active || !anchor) return
+    const kind = anchor.kind
+    let index = visible.indexOf(active) + step
+    while (visible[index] && visible[index]!.kind !== kind) index += step
+    const next = visible[index]
+    if (next) extendTo(next)
   }
 
   const place = () => {
@@ -164,13 +247,18 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
   }
 
   const setTargets = (newTargets: readonly ReferenceTarget[]) => {
+    // 여러 개를 골라 둔 것은 번호가 바뀌어도 그대로 고른 채로 둔다.
+    const kept = !byNumbers && picked.length > 1 ? ids() : undefined
     targets = newTargets
-    selected = undefined
-    chosen = undefined
+    picked = []
+    active = undefined
+    anchor = undefined
     rows.clear()
     targets.forEach((target, index) => rows.set(target, createRow(target, index)))
     list.replaceChildren(...rows.values())
+    if (kept) setInput(baseQuery)
     applyQuery()
+    if (kept) pickIds(kept)
   }
 
   input.addEventListener('input', () => {
@@ -189,11 +277,11 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
     if (event.isComposing || event.keyCode === 229) return
     if (event.ctrlKey || event.altKey || event.metaKey) return
 
-    if (event.key === 'ArrowUp') moveSelection(-1)
-    else if (event.key === 'ArrowDown') moveSelection(1)
+    const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+    if (step !== 0 && event.shiftKey) extendActive(step)
+    else if (step !== 0) moveActive(step)
     else if (event.key === 'Enter') {
-      if (chosen) options.onChoose(chosen.map(({ id }) => id))
-      else if (selected) options.onChoose([selected.id])
+      if (picked.length > 0) options.onChoose(ids())
     } else if (event.key === 'Escape') options.onCancel(input.value, 'escape')
     else return
     event.preventDefault()
@@ -204,10 +292,13 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
     if (event.target !== input) event.preventDefault()
   })
 
+  // Ctrl+클릭은 고르거나 빼고, Shift+클릭은 범위를 고른다. 그냥 누르면 누른 것 하나를 넣는다.
   list.addEventListener('click', (event) => {
-    for (const [target, row] of rows) {
-      if (row.contains(event.target as Node)) options.onChoose([target.id])
-    }
+    const target = [...rows].find(([, row]) => row.contains(event.target as Node))?.[0]
+    if (!target) return
+    if (event.shiftKey) extendTo(target)
+    else if (event.ctrlKey || event.metaKey) toggle(target)
+    else options.onChoose([target.id])
   })
 
   const listenOutside = <Type extends keyof WindowEventMap>(type: Type, handle: () => void) => {
@@ -223,6 +314,7 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
   document.body.append(dom)
   place()
   setTargets(options.targets)
+  if (options.initialIds) pickIds(options.initialIds, true)
 
   return {
     focus: () => input.focus({ preventScroll: true }),
