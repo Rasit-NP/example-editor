@@ -75,6 +75,36 @@ describe('도움말 창', () => {
     expect(items).toContain('(이)거나')
   })
 
+  it('조사 목록은 닫힌 채로 시작하고, 개수를 보여 주는 줄을 누르면 펼치고 닫는다', async () => {
+    start('문단|')
+    await openHelp()
+    const details = () => content().querySelector('details')!
+    const summary = () => details().querySelector('summary')!
+    expect(summary().textContent).toBe(`조사 목록 보기 (${JOSA_LABELS.length}개)`)
+    expect(details().open).toBe(false)
+    summary().click()
+    expect(details().open).toBe(true)
+    summary().click()
+    expect(details().open).toBe(false)
+
+    summary().click()
+    close()
+    await openHelp()
+    expect(details().open).toBe(false)
+  })
+
+  it('조사 목록을 펼치는 줄에서 Enter를 누르고 있어도 이어서 열고 닫지 않는다', async () => {
+    start('문단|')
+    await openHelp()
+    const summary = content().querySelector('summary')!
+    const press = (repeat: boolean) =>
+      summary.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true }),
+      )
+    expect(press(false)).toBe(true)
+    expect(press(true)).toBe(false)
+  })
+
   it('누르고 있는 키로 이어서 스크롤할 수 있고, 버튼은 이어서 눌리지 않는다', async () => {
     start('문단|')
     await openHelp()

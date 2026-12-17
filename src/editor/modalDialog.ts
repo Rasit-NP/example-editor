@@ -23,7 +23,10 @@ export function openModal(dom: HTMLDialogElement, onClose: () => void): Modal {
     // 창을 띄운 키를 계속 누르고 있어도 버튼이 눌리지 않게 한다.
     // 입력 칸에서는 글자를 이어서 지우고, 읽는 글에서는 이어서 스크롤할 수 있다.
     const { target } = event
-    const isControl = target instanceof HTMLButtonElement || target instanceof HTMLSelectElement
+    const isControl =
+      target instanceof HTMLButtonElement ||
+      target instanceof HTMLSelectElement ||
+      (target instanceof HTMLElement && target.localName === 'summary')
     const isRepeated = event.repeat && isControl
     if (isRepeated || isUndo) event.preventDefault()
   })

@@ -528,6 +528,16 @@ body {
   padding: 2px 0;
 }
 
+.reading-content details {
+  margin-top: 6px;
+}
+
+.reading-content summary {
+  width: fit-content;
+  padding: 2px 0;
+  cursor: pointer;
+}
+
 /* 도움말의 조사 목록처럼 짧은 글을 한 줄에 여러 개씩 늘어놓는다. */
 .reading-content ul.help-items {
   display: flex;
