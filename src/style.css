@@ -528,6 +528,23 @@ body {
   padding: 2px 0;
 }
 
+/* 도움말의 조사 목록처럼 짧은 글을 한 줄에 여러 개씩 늘어놓는다. */
+.reading-content ul.help-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 6px;
+  padding-left: 0;
+  list-style: none;
+}
+
+.reading-content .help-items li {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f1f3f4;
+  white-space: nowrap;
+}
+
 .reading-content kbd {
   padding: 1px 5px;
   border: 1px solid #ccc;
