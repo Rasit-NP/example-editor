@@ -64,6 +64,19 @@ describe('도움말 창', () => {
     expect(document.activeElement).toBe(content())
   })
 
+  it('"참조 넣기"에 여러 개 넣기, 여러 개 고르기, 고치기, 지운 예문이 빠지는 것을 알린다', async () => {
+    start('문단|')
+    await openHelp()
+    const section = [...content().querySelectorAll('section')].find(
+      (s) => s.querySelector('h3')!.textContent === '참조 넣기',
+    )!
+    const text = section.textContent
+    expect(text).toContain('3~5')
+    expect(text).toContain('Shift+클릭')
+    expect(text).toContain('Ctrl+K')
+    expect(text).toContain('조용히 빠집니다')
+  })
+
   it('"저절로 고쳐지는 조사"에 실제로 맞추는 조사를 모두 짝으로 보여 준다', async () => {
     start('문단|')
     await openHelp()
@@ -194,7 +207,10 @@ describe('도움말 창', () => {
   it('맨 아래의 "최근에 바뀐 것"에서 업데이트 알림을 최신 버전부터 다시 볼 수 있다', async () => {
     start('문단|')
     await openHelp()
-    const recent = [...content().querySelectorAll('section')].at(-1)!
+    // 버전마다 안쪽에 section이 있으므로 제목으로 찾는다.
+    const recent = [...content().querySelectorAll('section')].find(
+      (s) => s.querySelector('h3')?.textContent === '최근에 바뀐 것',
+    )!
     const versions = [...recent.querySelectorAll('h4')].map((h) => h.textContent)
     expect(versions).toEqual(UPDATE_NOTES.map(({ version }) => `${version} 버전`))
     expect(versions).toContain('1.1.0 버전')
