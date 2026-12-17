@@ -182,17 +182,16 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
   }
 
   /** 고친다고 열었을 때 지금 가리키는 것을 고르고 검색 칸에 그 번호를 채운다. */
-  const pickIds = (initialIds: readonly string[], selectInput = false) => {
+  const pickIds = (initialIds: readonly string[]) => {
     const found = targets.filter(({ id }) => initialIds.includes(id))
-    if (found.length === 0) return
+    if (found.length === 0) return false
     picked = found
     active = found.at(-1)
     anchor = found[0]
     setInput(formatNumbers(targets, ids()))
     render()
     revealActive('center')
-    // 바로 새 번호를 입력하면 채운 번호를 바꾸게 한다.
-    if (selectInput) input.select()
+    return true
   }
 
   const revealActive = (align: 'center' | 'nearest') => {
@@ -314,10 +313,14 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
   document.body.append(dom)
   place()
   setTargets(options.targets)
-  if (options.initialIds) pickIds(options.initialIds, true)
+  const isFilled = options.initialIds ? pickIds(options.initialIds) : false
 
   return {
-    focus: () => input.focus({ preventScroll: true }),
+    focus: () => {
+      input.focus({ preventScroll: true })
+      // 고치려고 열었으면 바로 새 번호를 입력해 채운 번호를 바꾸게 한다.
+      if (isFilled) input.select()
+    },
     setTargets,
     destroy: () => {
       listeners.abort()

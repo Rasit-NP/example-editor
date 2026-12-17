@@ -169,6 +169,8 @@ function keepPlace(doc: ProseMirrorNode, before: Place, after: Place): Place | n
 /** 플러그인 상태에 따라 목록을 띄우고 닫는다. */
 function showPopup(view: EditorView) {
   let popup: ReferencePopup | null = null
+  /** 목록을 만드는 동안 다시 불려도 두 번 열지 않는다. 검색 칸의 초점과 선택이 편집기의 갱신을 부를 수 있다. */
+  let isOpening = false
 
   const open = ({ from, to, isEdit }: Place) => {
     const editing = isEdit ? view.state.doc.nodeAt(from) : null
@@ -188,8 +190,15 @@ function showPopup(view: EditorView) {
   return {
     update: (_view: EditorView, previous: EditorState) => {
       const place = pickerKey.getState(view.state)
-      if (place && !popup) open(place)
-      else if (!place && popup) {
+      if (isOpening) return
+      if (place && !popup) {
+        isOpening = true
+        try {
+          open(place)
+        } finally {
+          isOpening = false
+        }
+      } else if (!place && popup) {
         popup.destroy()
         popup = null
       } else if (popup && getNumbering(previous) !== getNumbering(view.state)) {
