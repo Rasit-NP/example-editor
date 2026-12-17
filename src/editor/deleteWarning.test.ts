@@ -79,9 +79,9 @@ describe('참조 중인 예문이 사라지기 전에 묻는다', () => {
   })
 
   it.each(['Delete', 'Backspace'])('번호를 눌러 선택하고 %s를 누를 때', (key) => {
-    open('[(1)]|와 [(1)]', '(1) 하나', '(2) 둘')
+    open('[(1)]|과 [(1)]', '(1) 하나', '(2) 둘')
     test.click('(1)')
-    expectAsked(() => test.press(key), example(2), '[(??)]와 [(??)]|', '(1) 둘')
+    expectAsked(() => test.press(key), example(2), '[(??)]과 [(??)]|', '(1) 둘')
   })
 
   it('하위 예문을 가리키던 참조도 센다', () => {

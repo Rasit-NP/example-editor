@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { Editor } from '@tiptap/core'
+import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_NUMBERING_SETTINGS } from './numbering/numbering'
 import { serializeDocument } from './storage/documentFormat'
 import { MemoryRecovery } from './storage/memoryRecovery'
@@ -20,9 +21,17 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  // 페이지마다 만든 편집기를 정리한다. Tiptap은 편집 영역 요소에 편집기를 붙여 둔다.
+  for (const element of document.querySelectorAll<HTMLElement & { editor?: Editor }>('.tiptap')) {
+    element.editor?.destroy()
+  }
   document.body.replaceChildren()
   localStorage.clear()
 })
+
+// 편집기는 초점을 얻고 20ms 뒤에 선택을 맞춘다. 정리한 뒤에도 남은 그 타이머가
+// 테스트 환경이 사라진 다음에 실행되지 않게 기다린다.
+afterAll(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
 /** 페이지를 새로 연다. */
 async function openPage() {
@@ -51,6 +60,12 @@ function keep(text: string) {
 const dialog = () => document.querySelector<HTMLDialogElement>('dialog[open]')
 const dialogCount = () => document.querySelectorAll('dialog').length
 const isHelp = () => dialog()?.classList.contains('help-dialog') ?? false
+const isUpdate = () => dialog()?.classList.contains('update-dialog') ?? false
+
+/** v1.0.0부터 쓰던 사람처럼, 도움말을 본 기록만 남겨 둔다. */
+function rememberHelpOnly() {
+  localStorage.setItem('example-editor:help-shown', 'true')
+}
 
 function answer(label: string) {
   ;[...dialog()!.querySelectorAll('button')]
@@ -58,12 +73,41 @@ function answer(label: string) {
     .click()
 }
 
-it('처음 열면 도움말이 나오고, 다시 열면 나오지 않는다', async () => {
+it('처음 열면 업데이트 알림 없이 도움말만 나오고, 다시 열면 아무것도 나오지 않는다', async () => {
   await openPage()
   expect(isHelp()).toBe(true)
+  expect(dialogCount()).toBe(1)
   // 닫지 않고 새로 고쳐도 이미 보여 준 것이다.
   await openPage()
   expect(dialog()).toBeNull()
+})
+
+it('도움말을 본 기록만 있으면 업데이트 알림이 한 번 나오고, 다시 열면 나오지 않는다', async () => {
+  rememberHelpOnly()
+  await openPage()
+  expect(isUpdate()).toBe(true)
+  expect(dialog()!.textContent).toContain('1.1.0 버전')
+  expect(dialogCount()).toBe(1)
+  answer('닫기')
+  expect(document.activeElement).toBe(document.querySelector('.tiptap'))
+  await openPage()
+  expect(dialog()).toBeNull()
+})
+
+it('업데이트 알림은 복구를 묻고 더 남았다고 알린 다음에 나온다', async () => {
+  rememberHelpOnly()
+  keep('하나')
+  keep('둘')
+  await openPage()
+  expect(isUpdate()).toBe(false)
+  answer('복구하기')
+  await vi.waitFor(() => expect(dialog()?.textContent).toContain('더 남아 있습니다'))
+  expect(isUpdate()).toBe(false)
+  answer('확인')
+  await vi.waitFor(() => expect(isUpdate()).toBe(true))
+  expect(dialogCount()).toBe(1)
+  answer('닫기')
+  expect(document.activeElement).toBe(document.querySelector('.tiptap'))
 })
 
 it('복구를 묻고 더 남았다고 알린 다음에 나온다', async () => {
@@ -98,3 +142,16 @@ it('기록을 남길 수 없으면 도움말 없이 바로 편집할 수 있다'
   expect(dialog()).toBeNull()
   expect(document.querySelector('[inert]')).toBeNull()
 })
+
+it.each(['getItem', 'setItem'] as const)(
+  '도움말을 본 기록이 있어도 브라우저가 %s을 막으면 알림 없이 바로 편집할 수 있다',
+  async (method) => {
+    rememberHelpOnly()
+    vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+      throw new DOMException('막힘', 'SecurityError')
+    })
+    await openPage()
+    expect(dialog()).toBeNull()
+    expect(document.querySelector('[inert]')).toBeNull()
+  },
+)

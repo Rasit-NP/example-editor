@@ -1,12 +1,17 @@
 import type { Editor } from '@tiptap/core'
+import { JOSA_LABELS } from '../numbering/josa'
 import { claimFirstHelp } from '../storage/helpRecord'
-import { openModal } from './modalDialog'
+import { openReadingDialog } from './readingDialog'
+import { createNoteSection, markUpdatesSeen } from './updateDialog'
+import { UPDATE_NOTES } from './updateNotes'
 
 interface HelpSection {
   title: string
   /** 하려는 일과 그때 누르는 키 */
   keys?: readonly (readonly [action: string, keys: string])[]
   notes?: readonly string[]
+  /** 알림 아래에 접어 두는 목록. `summary`를 누르면 짧은 글을 한 줄에 여러 개씩 펼쳐 보여 준다. */
+  folded?: { summary: string; items: readonly string[] }
 }
 
 /** 도움말에 담는 내용. `로 감싼 것은 누르는 키나 입력하는 글자다. */
@@ -28,7 +33,17 @@ const SECTIONS: readonly HelpSection[] = [
     notes: [
       '`((`나 `Ctrl+K`를 누르고 `3`이나 `1가`처럼 번호를 입력한 뒤 `Enter`를 누릅니다.',
       '예문이 옮겨지면 참조 번호도 저절로 바뀝니다.',
+      '참조 바로 뒤에 붙여 쓴 조사도 번호에 맞춰 저절로 고쳐집니다. 쓰는 동안에는 그대로 두고, 띄어 쓰거나 커서를 옮기면 고칩니다.',
     ],
+  },
+  {
+    title: '저절로 고쳐지는 조사',
+    notes: [
+      '참조 바로 뒤에 붙여 쓴 아래의 조사는 번호에 맞춰 저절로 고쳐집니다. 띄어 쓴 글은 고치지 않습니다.',
+      "이/가와 (이)라 두 가지는 뒤에 다른 글자가 붙지 않을 때만 고칩니다. 예를 들어 '(2)라벨'은 그대로 둡니다.",
+    ],
+    // 실제로 맞추는 목록에서 만든다. 조사를 더하면 도움말도 따라간다.
+    folded: { summary: `조사 목록 보기 (${JOSA_LABELS.length}개)`, items: JOSA_LABELS },
   },
   {
     title: '옮기기와 지우기',
@@ -70,44 +85,32 @@ const SECTIONS: readonly HelpSection[] = [
 
 /** 도움말 창을 띄운다. 닫으면 편집기로 돌아간다. 문서와 선택은 바꾸지 않는다. */
 export function openHelpDialog(editor: Editor) {
-  const dom = document.createElement('dialog')
-  dom.className = 'settings-dialog help-dialog'
-  const title = document.createElement('h2')
-  title.id = 'help-title'
-  title.textContent = '도움말'
-  dom.setAttribute('aria-labelledby', title.id)
-
-  // 창이 화면보다 길면 제목과 [닫기]는 두고 이 안에서만 스크롤한다. 초점을 두어야 키보드로 스크롤된다.
-  const content = document.createElement('div')
-  content.className = 'help-content'
-  content.tabIndex = 0
-  content.setAttribute('role', 'region')
-  content.setAttribute('aria-label', '도움말 내용')
-  content.append(...SECTIONS.map(createSection))
-
-  const buttons = document.createElement('div')
-  buttons.className = 'settings-buttons'
-  const closeButton = document.createElement('button')
-  closeButton.type = 'button'
-  closeButton.textContent = '닫기'
-  closeButton.addEventListener('click', () => modal.close())
-  buttons.append(closeButton)
-  dom.append(title, content, buttons)
-
-  const modal = openModal(dom, () => {
-    if (!editor.isDestroyed) editor.view.focus()
-  })
-  // 제목이나 빈 곳을 누르면 초점이 창으로 간다. 그 뒤에도 키보드로 스크롤할 수 있게 한다.
-  dom.addEventListener('focus', () => content.focus({ preventScroll: true }))
-  content.focus()
+  const content = [...SECTIONS.map(createSection)]
+  if (UPDATE_NOTES.length > 0) content.push(createRecentSection())
+  openReadingDialog(editor, { name: 'help', title: '도움말', content })
 }
 
-/** 이 PC에서 에디터를 처음 열었으면 도움말 창을 띄운다. */
-export function openHelpOnFirstVisit(editor: Editor) {
-  if (claimFirstHelp()) openHelpDialog(editor)
+/**
+ * 이 PC에서 에디터를 처음 열었으면 도움말 창을 띄우고 true를 돌려준다.
+ * 처음 쓰는 사람에게는 업데이트 알림을 보여 주지 않도록, 지금까지의 알림을 본 것으로 남긴다.
+ */
+export function openHelpOnFirstVisit(editor: Editor): boolean {
+  if (!claimFirstHelp()) return false
+  markUpdatesSeen()
+  openHelpDialog(editor)
+  return true
 }
 
-function createSection({ title, keys = [], notes = [] }: HelpSection): HTMLElement {
+/** 맨 아래의 "최근에 바뀐 것". 업데이트 알림의 내용을 최신 버전부터 다시 보여 준다. */
+function createRecentSection(): HTMLElement {
+  const section = document.createElement('section')
+  const heading = document.createElement('h3')
+  heading.textContent = '최근에 바뀐 것'
+  section.append(heading, ...UPDATE_NOTES.map((note) => createNoteSection(note, 'h4')))
+  return section
+}
+
+function createSection({ title, keys = [], notes = [], folded }: HelpSection): HTMLElement {
   const section = document.createElement('section')
   const heading = document.createElement('h3')
   heading.textContent = title
@@ -134,6 +137,21 @@ function createSection({ title, keys = [], notes = [] }: HelpSection): HTMLEleme
       list.append(item)
     }
     section.append(list)
+  }
+  if (folded) {
+    // 닫힌 채로 시작한다. 창을 열 때마다 새로 만들므로 펼친 상태는 남지 않는다.
+    const details = document.createElement('details')
+    const summary = document.createElement('summary')
+    summary.textContent = folded.summary
+    const list = document.createElement('ul')
+    list.className = 'help-items'
+    for (const text of folded.items) {
+      const item = document.createElement('li')
+      item.textContent = text
+      list.append(item)
+    }
+    details.append(summary, list)
+    section.append(details)
   }
   return section
 }

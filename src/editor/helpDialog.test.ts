@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFileBar } from './fileBar'
 import { openHelpOnFirstVisit } from './helpDialog'
+import { JOSA_LABELS } from '../numbering/josa'
 import { MemoryFiles } from '../storage/memoryFiles'
+import { readSeenUpdate } from '../storage/updateRecord'
 import { TestEditor } from './testEditor'
 import { createToolbar } from './toolbar'
+import { UPDATE_NOTES } from './updateNotes'
 
 let test: TestEditor
 let toolbar: HTMLElement
@@ -40,7 +43,7 @@ function close() {
   test.dialog()!.querySelector('button')!.click()
 }
 
-const content = () => test.dialog()!.querySelector<HTMLElement>('.help-content')!
+const content = () => test.dialog()!.querySelector<HTMLElement>('.reading-content')!
 
 describe('도움말 창', () => {
   it('버튼을 누르면 정한 묶음을 순서대로 보여 준다', async () => {
@@ -50,13 +53,56 @@ describe('도움말 창', () => {
     expect(headings).toEqual([
       '예문 쓰기',
       '참조 넣기',
+      '저절로 고쳐지는 조사',
       '옮기기와 지우기',
       '글자 모양',
       '저장',
       '한글로 옮기기',
+      '최근에 바뀐 것',
     ])
     expect(content().textContent).not.toContain('`')
     expect(document.activeElement).toBe(content())
+  })
+
+  it('"저절로 고쳐지는 조사"에 실제로 맞추는 조사를 모두 짝으로 보여 준다', async () => {
+    start('문단|')
+    await openHelp()
+    const section = [...content().querySelectorAll('section')].find(
+      (s) => s.querySelector('h3')!.textContent === '저절로 고쳐지는 조사',
+    )!
+    const items = [...section.querySelectorAll('.help-items li')].map((li) => li.textContent)
+    expect(items).toEqual(JOSA_LABELS)
+    expect(items).toContain('(이)거나')
+  })
+
+  it('조사 목록은 닫힌 채로 시작하고, 개수를 보여 주는 줄을 누르면 펼치고 닫는다', async () => {
+    start('문단|')
+    await openHelp()
+    const details = () => content().querySelector('details')!
+    const summary = () => details().querySelector('summary')!
+    expect(summary().textContent).toBe(`조사 목록 보기 (${JOSA_LABELS.length}개)`)
+    expect(details().open).toBe(false)
+    summary().click()
+    expect(details().open).toBe(true)
+    summary().click()
+    expect(details().open).toBe(false)
+
+    summary().click()
+    close()
+    await openHelp()
+    expect(details().open).toBe(false)
+  })
+
+  it('조사 목록을 펼치는 줄에서 Enter를 누르고 있어도 이어서 열고 닫지 않는다', async () => {
+    start('문단|')
+    await openHelp()
+    const summary = content().querySelector('summary')!
+    const press = (repeat: boolean) =>
+      summary.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true }),
+      )
+    expect(press(false)).toBe(true)
+    expect(press(true)).toBe(false)
   })
 
   it('누르고 있는 키로 이어서 스크롤할 수 있고, 버튼은 이어서 눌리지 않는다', async () => {
@@ -144,6 +190,16 @@ describe('도움말 창', () => {
     close()
     expect(test.lines()).toEqual(['한|'])
   })
+
+  it('맨 아래의 "최근에 바뀐 것"에서 업데이트 알림을 최신 버전부터 다시 볼 수 있다', async () => {
+    start('문단|')
+    await openHelp()
+    const recent = [...content().querySelectorAll('section')].at(-1)!
+    const versions = [...recent.querySelectorAll('h4')].map((h) => h.textContent)
+    expect(versions).toEqual(UPDATE_NOTES.map(({ version }) => `${version} 버전`))
+    expect(versions).toContain('1.1.0 버전')
+    expect(recent.textContent).toContain(UPDATE_NOTES[0]!.items[0])
+  })
 })
 
 describe('처음 열 때의 도움말', () => {
@@ -152,7 +208,13 @@ describe('처음 열 때의 도움말', () => {
     openHelpOnFirstVisit(test.editor)
     test.dialog()!.dispatchEvent(new Event('cancel'))
     expect(document.activeElement).toBe(test.dom)
-    openHelpOnFirstVisit(test.editor)
+    expect(openHelpOnFirstVisit(test.editor)).toBe(false)
     expect(test.dialog()).toBeNull()
+  })
+
+  it('지금까지의 업데이트 알림을 본 것으로 남긴다', () => {
+    start('문단|')
+    expect(openHelpOnFirstVisit(test.editor)).toBe(true)
+    expect(readSeenUpdate()).toBe(UPDATE_NOTES[0]!.version)
   })
 })
