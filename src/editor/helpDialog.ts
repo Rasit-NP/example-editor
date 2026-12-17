@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core'
+import { JOSA_LABELS } from '../numbering/josa'
 import { claimFirstHelp } from '../storage/helpRecord'
 import { openReadingDialog } from './readingDialog'
 import { createNoteSection, markUpdatesSeen } from './updateDialog'
@@ -9,6 +10,8 @@ interface HelpSection {
   /** 하려는 일과 그때 누르는 키 */
   keys?: readonly (readonly [action: string, keys: string])[]
   notes?: readonly string[]
+  /** 알림 아래에 한 줄에 여러 개씩 늘어놓는 짧은 글 */
+  items?: readonly string[]
 }
 
 /** 도움말에 담는 내용. `로 감싼 것은 누르는 키나 입력하는 글자다. */
@@ -30,8 +33,17 @@ const SECTIONS: readonly HelpSection[] = [
     notes: [
       '`((`나 `Ctrl+K`를 누르고 `3`이나 `1가`처럼 번호를 입력한 뒤 `Enter`를 누릅니다.',
       '예문이 옮겨지면 참조 번호도 저절로 바뀝니다.',
-      '참조 바로 뒤에 붙여 쓴 조사(은/는, 이/가, 을/를, 으로/로, 이다/다 등)도 번호에 맞춰 저절로 고쳐집니다. 쓰는 동안에는 그대로 두고, 띄어 쓰거나 커서를 옮기면 고칩니다.',
+      '참조 바로 뒤에 붙여 쓴 조사도 번호에 맞춰 저절로 고쳐집니다. 쓰는 동안에는 그대로 두고, 띄어 쓰거나 커서를 옮기면 고칩니다.',
     ],
+  },
+  {
+    title: '저절로 고쳐지는 조사',
+    notes: [
+      '참조 바로 뒤에 붙여 쓴 아래의 조사는 번호에 맞춰 저절로 고쳐집니다. 띄어 쓴 글은 고치지 않습니다.',
+      "이/가와 (이)라 두 가지는 뒤에 다른 글자가 붙지 않을 때만 고칩니다. 예를 들어 '(2)라벨'은 그대로 둡니다.",
+    ],
+    // 실제로 맞추는 목록에서 만든다. 조사를 더하면 도움말도 따라간다.
+    items: JOSA_LABELS,
   },
   {
     title: '옮기기와 지우기',
@@ -98,7 +110,7 @@ function createRecentSection(): HTMLElement {
   return section
 }
 
-function createSection({ title, keys = [], notes = [] }: HelpSection): HTMLElement {
+function createSection({ title, keys = [], notes = [], items = [] }: HelpSection): HTMLElement {
   const section = document.createElement('section')
   const heading = document.createElement('h3')
   heading.textContent = title
@@ -122,6 +134,16 @@ function createSection({ title, keys = [], notes = [] }: HelpSection): HTMLEleme
     for (const note of notes) {
       const item = document.createElement('li')
       appendText(item, note)
+      list.append(item)
+    }
+    section.append(list)
+  }
+  if (items.length > 0) {
+    const list = document.createElement('ul')
+    list.className = 'help-items'
+    for (const text of items) {
+      const item = document.createElement('li')
+      item.textContent = text
       list.append(item)
     }
     section.append(list)

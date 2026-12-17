@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fixJosa, readFinalSound, type FinalSound } from './josa'
+import { fixJosa, JOSA_LABELS, readFinalSound, type FinalSound } from './josa'
 
 /** 참조 글자 뒤에 `following`이 붙어 있을 때 고친 결과 */
 function fixed(reference: string, following: string): string {
@@ -95,6 +95,27 @@ describe('readFinalSound', () => {
   })
 })
 
+describe('JOSA_LABELS', () => {
+  it('맞추는 조사를 짝으로 적는다', () => {
+    expect(JOSA_LABELS.slice(0, 5)).toEqual(['은/는', '이/가', '을/를', '과/와', '(으)로'])
+    expect(JOSA_LABELS).toContain('(이)나')
+    expect(JOSA_LABELS).toContain('(이)거나')
+    expect(JOSA_LABELS).toContain('(이)라')
+    expect(JOSA_LABELS).toContain('이었/였')
+    expect(new Set(JOSA_LABELS).size).toBe(JOSA_LABELS.length)
+  })
+
+  it('적은 짝은 모두 실제로 맞춘다', () => {
+    for (const label of JOSA_LABELS) {
+      const [final, open] = label.startsWith('(')
+        ? [label.slice(1, 2) + label.slice(3), label.slice(3)]
+        : label.split('/')
+      expect(fixed('(3)', open!)).toBe(final)
+      expect(fixed('(2)', final!)).toBe(open)
+    }
+  })
+})
+
 describe('fixJosa', () => {
   it.each([
     ['(3)', '는', '은'],
@@ -123,6 +144,7 @@ describe('fixJosa', () => {
     const pairs = [
       ...['나', '나마', '며', '고', '다', '든', '든지', '랑', '란', '라고', '라는', '라며', '라면'],
       ...['라서', '라도', '라든지', '라야', '면', '지만', '므로', '니까', '야', '냐', '자'],
+      ...['거나', '든가', '라든가', '더라도', '던', '니', '기'],
     ].map((josa) => [`이${josa}`, josa])
     for (const [withI, withoutI] of pairs) {
       expect(fixed('(3)', withoutI!)).toBe(withI)
@@ -168,8 +190,42 @@ describe('fixJosa', () => {
     expect(fixed('(3)', '가)')).toBe('이)')
     expect(fixed('(3)', '가장')).toBe('가장')
     expect(fixed('(3)', '가나다')).toBe('가나다')
-    expect(fixed('(2)', '이니')).toBe('이니')
+    expect(fixed('(2)', '이웃')).toBe('이웃')
     expect(fixed('(2)', '이른')).toBe('이른')
+  })
+
+  it('(이)라는 뒤에 글자가 더 붙지 않을 때만 맞춘다', () => {
+    expect(fixed('(3)', '라')).toBe('이라')
+    expect(fixed('(3)', '라 부른다')).toBe('이라 부른다')
+    expect(fixed('(2)', '이라')).toBe('라')
+    expect(fixed('(2)', '이라,')).toBe('라,')
+    expect(fixed('(2)', '라벨')).toBe('라벨')
+    expect(fixed('(3)', '라벨')).toBe('라벨')
+    expect(fixed('(3)', '이라벨')).toBe('이라벨')
+    expect(fixed('(2)', '이라벨')).toBe('이라벨')
+    // 더 긴 조사는 지금처럼 뒤가 붙어도 맞춘다.
+    expect(fixed('(2)', '이라고는')).toBe('라고는')
+    expect(fixed('(3)', '라는')).toBe('이라는')
+  })
+
+  it.each([
+    ['(3)', '거나 (4)', '이거나 (4)'],
+    ['(2)', '이거나 (4)', '거나 (4)'],
+    ['(3)', '든가', '이든가'],
+    ['(3)', '라든가', '이라든가'],
+    ['(2)', '이라든가', '라든가'],
+    ['(3)', '더라도', '이더라도'],
+    ['(3)', '던 것이', '이던 것이'],
+    ['(2)', '이던 것이', '던 것이'],
+    ['(3)', '니 (4)', '이니 (4)'],
+    ['(2)', '이니 (4)', '니 (4)'],
+    ['(3)', '기 때문에', '이기 때문에'],
+    ['(3)', '기에', '이기에'],
+    ['(2)', '이기에', '기에'],
+    ['(2)', '이니까', '니까'],
+    ['(2)', '이든지', '든지'],
+  ])("더한 '이' 계열도 뒤가 붙어도 맞춘다: %s%s → %s", (reference, following, expected) => {
+    expect(fixed(reference, following)).toBe(expected)
   })
 
   it("'이' 계열은 받침이 ㄹ이어도 '이'를 붙인다", () => {

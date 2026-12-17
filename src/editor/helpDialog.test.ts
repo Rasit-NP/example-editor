@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFileBar } from './fileBar'
 import { openHelpOnFirstVisit } from './helpDialog'
+import { JOSA_LABELS } from '../numbering/josa'
 import { MemoryFiles } from '../storage/memoryFiles'
 import { readSeenUpdate } from '../storage/updateRecord'
 import { TestEditor } from './testEditor'
@@ -52,6 +53,7 @@ describe('도움말 창', () => {
     expect(headings).toEqual([
       '예문 쓰기',
       '참조 넣기',
+      '저절로 고쳐지는 조사',
       '옮기기와 지우기',
       '글자 모양',
       '저장',
@@ -60,6 +62,17 @@ describe('도움말 창', () => {
     ])
     expect(content().textContent).not.toContain('`')
     expect(document.activeElement).toBe(content())
+  })
+
+  it('"저절로 고쳐지는 조사"에 실제로 맞추는 조사를 모두 짝으로 보여 준다', async () => {
+    start('문단|')
+    await openHelp()
+    const section = [...content().querySelectorAll('section')].find(
+      (s) => s.querySelector('h3')!.textContent === '저절로 고쳐지는 조사',
+    )!
+    const items = [...section.querySelectorAll('.help-items li')].map((li) => li.textContent)
+    expect(items).toEqual(JOSA_LABELS)
+    expect(items).toContain('(이)거나')
   })
 
   it('누르고 있는 키로 이어서 스크롤할 수 있고, 버튼은 이어서 눌리지 않는다', async () => {
