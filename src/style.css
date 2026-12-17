@@ -457,13 +457,13 @@ body {
 }
 
 /* 창이 화면보다 길면 제목과 [닫기]는 남기고 가운데 글만 스크롤한다. */
-.help-dialog[open] {
+.reading-dialog[open] {
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 32px);
 }
 
-.help-content {
+.reading-content {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -475,49 +475,49 @@ body {
   font-size: 14px;
 }
 
-.help-content:focus {
+.reading-content:focus {
   outline: none;
 }
 
-.help-content:focus-visible {
+.reading-content:focus-visible {
   outline: 2px solid #8ab4f8;
 }
 
-.help-content h3 {
+.reading-content h3 {
   margin: 20px 0 4px;
   font-size: 15px;
 }
 
-.help-content section:first-child h3 {
+.reading-content section:first-child h3 {
   margin-top: 0;
 }
 
-.help-content dl,
-.help-content ul {
+.reading-content dl,
+.reading-content ul {
   margin: 0;
 }
 
-.help-content dl div {
+.reading-content dl div {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   padding: 2px 0;
 }
 
-.help-content dd {
+.reading-content dd {
   flex: none;
   margin: 0;
 }
 
-.help-content ul {
+.reading-content ul {
   padding-left: 18px;
 }
 
-.help-content li {
+.reading-content li {
   padding: 2px 0;
 }
 
-.help-content kbd {
+.reading-content kbd {
   padding: 1px 5px;
   border: 1px solid #ccc;
   border-radius: 4px;

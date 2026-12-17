@@ -40,7 +40,7 @@ function close() {
   test.dialog()!.querySelector('button')!.click()
 }
 
-const content = () => test.dialog()!.querySelector<HTMLElement>('.help-content')!
+const content = () => test.dialog()!.querySelector<HTMLElement>('.reading-content')!
 
 describe('도움말 창', () => {
   it('버튼을 누르면 정한 묶음을 순서대로 보여 준다', async () => {
