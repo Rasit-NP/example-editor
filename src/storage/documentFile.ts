@@ -6,6 +6,7 @@ import {
   replaceContent,
   type DocumentContent,
 } from '../editor/documentContent'
+import { adjustJosa } from '../editor/josaAdjust'
 import { DEFAULT_NUMBERING_SETTINGS } from '../numbering/numbering'
 import {
   DocumentFormatError,
@@ -124,13 +125,14 @@ export function createDocumentFile(
       if (!ref) return
       name = ref.name
       const { text, modifiedAt } = await files.read(ref)
-      const { content, renewedIds, hasSettings } = readContent(editor, text)
+      const { content, renewedIds, hasSettings, isJosaAdjusted } = readContent(editor, text)
       if (!(await canDiscard())) return
 
       const isRepaired = renewedIds > 0 || !hasSettings
       replaceContent(editor, content)
       file = { ref, text, savedAt: modifiedAt }
-      saved = isRepaired ? null : getContent(editor)
+      // 조사를 고친 것은 따로 알리지 않고 저장하지 않은 변경으로만 남긴다.
+      saved = isRepaired || isJosaAdjusted ? null : getContent(editor)
       notifyChange()
 
       const repairs: string[] = []
@@ -238,18 +240,29 @@ export function createDocumentFile(
   }
 }
 
-/** 파일에 적힌 글을 문서로 읽는다. 구별할 수 없는 id와 읽을 수 없는 설정은 고치고 알린다. */
+/**
+ * 파일에 적힌 글을 문서로 읽는다. 구별할 수 없는 id와 읽을 수 없는 설정은 고치고 알린다.
+ * 참조 뒤의 틀린 조사도 고친다.
+ */
 function readContent(
   editor: Editor,
   text: string | null,
-): { content: DocumentContent; renewedIds: number; hasSettings: boolean } {
+): {
+  content: DocumentContent
+  renewedIds: number
+  hasSettings: boolean
+  isJosaAdjusted: boolean
+} {
   const { document, settings } = parseDocument(text)
   const read = readDocument(editor.schema, document)
   if (!read) throw new DocumentFormatError('파일에 읽을 수 없는 내용이 있습니다.')
+  const usedSettings = settings ?? DEFAULT_NUMBERING_SETTINGS
+  const doc = adjustJosa(read.doc, usedSettings)
   return {
-    content: { doc: read.doc, settings: settings ?? DEFAULT_NUMBERING_SETTINGS },
+    content: { doc, settings: usedSettings },
     renewedIds: read.renewedIds,
     hasSettings: settings !== null,
+    isJosaAdjusted: doc !== read.doc,
   }
 }
 

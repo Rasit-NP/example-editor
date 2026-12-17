@@ -504,3 +504,55 @@ describe('열기', () => {
     expect(file.getState().isDirty).toBe(true)
   })
 })
+
+describe('조사 자동 맞춤', () => {
+  /** 참조 뒤의 조사가 틀린 문서. 로마자 기호로 읽으면 (1a)는 받침이 없고 (1m)은 받침이 있다. */
+  function wrongJosa(): string {
+    const paragraph = (...content: object[]) => ({ type: 'paragraph', content })
+    const reference = (targetId: string) => ({ type: 'reference', attrs: { targetId } })
+    const subExample = (id: string) => ({ type: 'subExample', attrs: { id } })
+    const document = {
+      type: 'doc',
+      content: [
+        paragraph(
+          reference('a'),
+          { type: 'text', text: '은 ' },
+          reference('m'),
+          { type: 'text', text: '는' },
+        ),
+        {
+          type: 'example',
+          attrs: { id: 'x' },
+          content: [{ type: 'exampleText' }, ...'abcdefghijklm'.split('').map(subExample)],
+        },
+      ],
+    }
+    return serializeDocument(document, custom)
+  }
+
+  it('파일을 열 때 틀린 조사를 고치고, 알리지 않고 저장하지 않은 변경으로 표시한다', async () => {
+    files.contents.set('조사.yemun', wrongJosa())
+    const { test, file } = start()
+    await openFile(file, '조사.yemun')
+    expect(textOf(test)[0]).toBe('[(1a)]는 [(1m)]은')
+    expect(file.getState().isDirty).toBe(true)
+    expect(prompts.notify).not.toHaveBeenCalled()
+    expect(undoDepth(test.editor.state)).toBe(0)
+  })
+
+  it('복구할 때도 틀린 조사를 고친다', () => {
+    const { test, file } = start()
+    file.restore(wrongJosa(), null)
+    expect(textOf(test)[0]).toBe('[(1a)]는 [(1m)]은')
+    expect(file.getState().isDirty).toBe(true)
+  })
+
+  it('고칠 조사가 없으면 저장하지 않은 변경이 없다', async () => {
+    const first = start('[(1)]은 [(2)]는', '(1) 하나', '(2) 둘')
+    await saveAs(first.file, '맞는 조사.yemun')
+    const { test, file } = start()
+    await openFile(file, '맞는 조사.yemun')
+    expect(textOf(test)[0]).toBe('[(1)]은 [(2)]는')
+    expect(file.getState().isDirty).toBe(false)
+  })
+})
