@@ -1,4 +1,5 @@
-import { AllSelection } from '@tiptap/pm/state'
+import { AllSelection, NodeSelection } from '@tiptap/pm/state'
+import { undoDepth } from '@tiptap/pm/history'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
 import { setNumberingSettings } from './exampleNumbering'
@@ -577,4 +578,289 @@ describe('번호로 여러 개 넣기', () => {
     setNumberingSettings(test.editor, { ...DEFAULT_NUMBERING_SETTINGS, ...format })
     expect(test.lines()[0]).toBe('[(1가, 나)]는 [[2]~[4]]는 |')
   })
+})
+
+/** 예문 (1)~(6). (1)에는 하위 예문 가~마가 있다. */
+const MANY = [
+  '|',
+  '(1) 하나',
+  ...['가', '나', '다', '라', '마'].map((label) => `${label}. ${label}`),
+  ...['둘', '셋', '넷', '다섯', '여섯'].map((text, i) => `(${i + 2}) ${text}`),
+]
+
+function status(): string | null | undefined {
+  const message = popup()?.querySelector<HTMLElement>('[role="status"]')
+  return message?.hidden ? null : message?.textContent
+}
+
+/** 목록에서 번호나 기호가 `marker`인 항목을 누른다. */
+function clickOption(marker: string, init: MouseEventInit = {}) {
+  const rows = [...(popup()?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])]
+  const row = rows.find((one) => !one.hidden && one.firstElementChild?.textContent === marker)
+  if (!row) throw new Error(`${marker} 항목이 없습니다.`)
+  row.lastElementChild!.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true, ...init }),
+  )
+}
+
+function picked(): string[] {
+  return options()
+    .filter((option) => option.startsWith('>'))
+    .map((option) => option.slice(1))
+}
+
+const SHIFT = { shiftKey: true }
+
+describe('목록에서 여러 개 고르기', () => {
+  it('Ctrl+클릭으로 더하거나 빼고, 검색 칸에 번호를 보여 주며, Enter로 넣는다', () => {
+    open(...MANY)
+    test.press('k', CTRL)
+    expect(picked()).toEqual(['(1) 하나'])
+    clickOption('(3)', CTRL)
+    expect(picked()).toEqual(['(1) 하나', '(3) 셋'])
+    expect(input().value).toBe('1, 3')
+    expect(status()).toBe('Enter를 누르면 넣습니다: (1), (3)')
+    expect(popup()).not.toBeNull()
+    clickOption('(4)', CTRL)
+    clickOption('(5)', CTRL)
+    expect(input().value).toBe('1, 3~5')
+    clickOption('(1)', CTRL)
+    expect(input().value).toBe('3~5')
+    expect(options()).toHaveLength(11)
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(3)~(5)]|')
+    expect(popup()).toBeNull()
+  })
+
+  it('하나만 남으면 검색 칸이 원래 검색어로 돌아가고, 하나뿐인 것은 빼지 않는다', () => {
+    open(...MANY)
+    test.press('k', CTRL)
+    search('셋')
+    expect(picked()).toEqual(['(3) 셋'])
+    clickOption('(3)', CTRL)
+    expect(picked()).toEqual(['(3) 셋'])
+    search('')
+    clickOption('(4)', CTRL)
+    expect(input().value).toBe('1, 4')
+    clickOption('(1)', CTRL)
+    expect(input().value).toBe('')
+    expect(picked()).toEqual(['(4) 넷'])
+    expect(status()).toBeNull()
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(4)]|')
+  })
+
+  it('예문과 하위 예문을 섞어 고를 수 있다', () => {
+    open(...MANY)
+    test.press('k', CTRL)
+    clickOption('가.', CTRL)
+    clickOption('라.', CTRL)
+    clickOption('(2)', CTRL)
+    expect(input().value).toBe('1, 1가, 라, 2')
+    expect(status()).toBe('Enter를 누르면 넣습니다: (1), (1가, 라), (2)')
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(1), (1가, 라), (2)]|')
+  })
+
+  it('Shift+클릭은 처음 고른 것과 같은 종류만 범위로 고른다', () => {
+    open(...MANY)
+    test.press('k', CTRL)
+    clickOption('(4)', SHIFT)
+    expect(picked()).toEqual(['(1) 하나', '(2) 둘', '(3) 셋', '(4) 넷'])
+    expect(input().value).toBe('1~4')
+    clickOption('(2)', SHIFT)
+    expect(input().value).toBe('1, 2')
+    press('Escape')
+    test.press('k', CTRL)
+    press('ArrowDown')
+    press('ArrowDown')
+    expect(picked()).toEqual(['나. 나 (1나)'])
+    clickOption('라.', SHIFT)
+    expect(input().value).toBe('1나~라')
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(1나~라)]|')
+  })
+
+  it('Shift+↑, ↓로 넓히거나 줄이고, ↑, ↓만 누르면 하나로 돌아간다', () => {
+    open(...MANY)
+    test.press('k', CTRL)
+    press('ArrowDown', SHIFT)
+    expect(picked()).toEqual(['(1) 하나', '(2) 둘'])
+    press('ArrowDown', SHIFT)
+    press('ArrowDown', SHIFT)
+    expect(input().value).toBe('1~4')
+    press('ArrowUp', SHIFT)
+    expect(input().value).toBe('1~3')
+    press('ArrowDown')
+    expect(picked()).toEqual(['(4) 넷'])
+    expect(input().value).toBe('')
+    press('ArrowUp', SHIFT)
+    press('ArrowUp', SHIFT)
+    expect(input().value).toBe('2~4')
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(2)~(4)]|')
+  })
+
+  it('Shift+↑, ↓는 하위 예문끼리도 넓히고, 끝에서는 멈춘다', () => {
+    open(...MANY)
+    test.press('k', CTRL)
+    search('1라')
+    press('ArrowDown', SHIFT)
+    expect(picked()).toEqual(['라. 라 (1라)'])
+    search('')
+    for (let i = 0; i < 4; i++) press('ArrowDown')
+    press('ArrowDown', SHIFT)
+    press('ArrowDown', SHIFT)
+    expect(input().value).toBe('1라, 마')
+  })
+
+  it('고른 뒤에 번호를 입력하면 고른 것이 입력에 맞춰진다', () => {
+    open(...MANY)
+    test.press('k', CTRL)
+    clickOption('(3)', CTRL)
+    search('2~3')
+    expect(options()).toEqual(['>(2) 둘', '>(3) 셋'])
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(2), (3)]|')
+  })
+
+  it('번호로 고른 목록에서도 Ctrl+클릭으로 빼고, 하나가 남으면 그 번호로 찾는다', () => {
+    open(...MANY)
+    test.press('k', CTRL)
+    search('3~5')
+    clickOption('(4)', CTRL)
+    expect(input().value).toBe('3, 5')
+    expect(options()).toEqual(['>(3) 셋', '(4) 넷', '>(5) 다섯'])
+    expect(status()).toBe('Enter를 누르면 넣습니다: (3), (5)')
+    clickOption('(3)', CTRL)
+    expect(input().value).toBe('5')
+    expect(selectedOption()).toBe('>(5) 다섯')
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(5)]|')
+  })
+
+  it('여러 개를 고른 채 수식 키 없이 누르면 누른 것 하나를 넣는다', () => {
+    open(...MANY)
+    test.press('k', CTRL)
+    clickOption('(3)', CTRL)
+    clickOption('(5)')
+    expect(test.lines()[0]).toBe('[(5)]|')
+  })
+
+  it('목록에 여러 개를 고를 수 있다고 알린다', () => {
+    open(...MANY)
+    test.press('k', CTRL)
+    expect(popup()?.querySelector('[role="listbox"]')?.getAttribute('aria-multiselectable')).toBe(
+      'true',
+    )
+  })
+})
+
+/** 문서에서 `nth`번째 참조를 선택한다. 참조를 클릭하거나 방향키로 고른 것과 같다. */
+function selectReference(nth = 0) {
+  const found: number[] = []
+  test.editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === 'reference') found.push(pos)
+  })
+  const { state, view } = test.editor
+  view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, found[nth]!)))
+}
+
+describe('이미 넣은 참조 고치기', () => {
+  it('참조를 고르고 Ctrl+K를 누르면 가리키는 것을 고른 채로 열고, Enter로 그 참조만 바꾼다', () => {
+    open('앞 [(1가)+(1나)+(1다)]는 뒤|', ...MANY.slice(1))
+    selectReference()
+    test.press('k', CTRL)
+    expect(input().value).toBe('1가~다')
+    expect([input().selectionStart, input().selectionEnd]).toEqual([0, 4])
+    expect(picked()).toEqual(['가. 가 (1가)', '나. 나 (1나)', '다. 다 (1다)'])
+    expect(options()).toHaveLength(11)
+    clickOption('마.', CTRL)
+    expect(input().value).toBe('1가~다, 마')
+    press('Enter')
+    expect(test.lines()[0]).toBe('앞 |[(1가~다, 마)]|는 뒤')
+    expect(popup()).toBeNull()
+  })
+
+  it('[참조] 버튼으로도 고친다', () => {
+    open('[(2)]|', ...MANY.slice(1))
+    selectReference()
+    const toolbar = document.createElement('div')
+    createToolbar(toolbar, test.editor)
+    const button = [...toolbar.children].find(({ textContent }) => textContent === '참조')
+    ;(button as HTMLButtonElement).click()
+    expect(input().value).toBe('2')
+    search('4')
+    press('Enter')
+    expect(test.lines()[0]).toBe('|[(4)]|')
+  })
+
+  it('글자 모양을 그대로 두고 조사를 맞추며, 실행 취소 한 번에 돌아온다', () => {
+    open('[(2)]는 뒤|', ...MANY.slice(1))
+    test.editor.commands.selectAll()
+    test.editor.commands.setTextSelection({ from: 1, to: 6 })
+    test.editor.commands.toggleBold()
+    selectReference()
+    test.press('k', CTRL)
+    search('3')
+    press('Enter')
+    expect(test.lines()[0]).toBe('|[(3)]|은 뒤')
+    const reference = test.editor.state.doc.nodeAt(1)!
+    expect(reference.marks.map(({ type }) => type.name)).toEqual(['bold'])
+    expect(test.dom.querySelector('strong')?.textContent).toBe('(3)은 뒤')
+    test.undo()
+    expect(test.lines()[0]?.replaceAll('|', '')).toBe('[(2)]는 뒤')
+    test.redo()
+    expect(test.lines()[0]?.replaceAll('|', '')).toBe('[(3)]은 뒤')
+  })
+
+  it('Esc로 닫으면 참조는 그대로다', () => {
+    open('[(2)]는|', ...MANY.slice(1))
+    selectReference()
+    const depth = undoDepth(test.editor.state)
+    test.press('k', CTRL)
+    search('4')
+    press('Escape')
+    expect(popup()).toBeNull()
+    expect(test.lines()[0]).toBe('|[(2)]|는')
+    expect(undoDepth(test.editor.state)).toBe(depth)
+  })
+
+  it('같은 것을 그대로 고르면 아무것도 바꾸지 않는다', () => {
+    open('[(2)]는|', ...MANY.slice(1))
+    selectReference()
+    const depth = undoDepth(test.editor.state)
+    test.press('k', CTRL)
+    press('Enter')
+    expect(popup()).toBeNull()
+    expect(test.lines()[0]).toBe('|[(2)]|는')
+    expect(undoDepth(test.editor.state)).toBe(depth)
+  })
+
+  it('지워져서 빠진 것은 고칠 때 함께 사라지고, 오류 참조는 빈 검색 칸으로 열려 새로 고르면 풀린다', () => {
+    open('[(2)+(9)] [(9)]|', ...MANY.slice(1))
+    selectReference()
+    test.press('k', CTRL)
+    expect(input().value).toBe('2')
+    press('Enter')
+    expect(test.editor.state.doc.nodeAt(1)?.attrs.targetIds).toHaveLength(1)
+
+    selectReference(1)
+    expect(test.lines()[0]).toBe('[(2)] |[(??)]|')
+    test.press('k', CTRL)
+    expect(input().value).toBe('')
+    search('3')
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(2)] |[(3)]|')
+  })
+
+  it('참조 바로 뒤에 커서만 있으면 Ctrl+K로 새 참조를 넣는다', () => {
+    open('[(2)]|', ...MANY.slice(1))
+    test.press('k', CTRL)
+    expect(input().value).toBe('')
+    search('4')
+    press('Enter')
+    expect(test.lines()[0]).toBe('[(2)][(4)]|')
+  })
+
 })

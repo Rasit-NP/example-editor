@@ -31,6 +31,12 @@ interface JosaFix {
 }
 
 const josaKey = new PluginKey('josaAdjust')
+const aroundKey = new PluginKey('josaAdjustAround')
+
+/** 커서나 선택이 걸친 낱말의 조사도 고치게 한다. 고른 참조가 가리키는 것을 바꿀 때 쓴다. */
+export function fixJosaAround(tr: Transaction): Transaction {
+  return tr.setMeta(aroundKey, true)
+}
 
 /**
  * 참조 바로 뒤에 붙은 조사를 참조를 읽은 소리에 맞춰 고친다 (SPEC F13).
@@ -111,6 +117,7 @@ function findFixesAfter(
 ): JosaFix[] {
   // 설정은 실행 취소로 되돌아가지 않으므로, 되돌아온 조사가 지금의 설정과 다를 수 있다.
   const isHistory = transactions.some(isHistoryTransaction)
+  const isAround = transactions.some((tr) => tr.getMeta(aroundKey))
   const oldNumbering = getNumbering(oldState)
   const oldSettings = getNumberingSettings(oldState)
   const numbering = getNumbering(newState)
@@ -123,7 +130,7 @@ function findFixesAfter(
     newState.doc,
     numbering,
     settings,
-    (word) => isHistory || from > word.to || to < word.from || isRenumbered(word.targetIds),
+    (word) => isHistory || isAround || from > word.to || to < word.from || isRenumbered(word.targetIds),
   )
 }
 
