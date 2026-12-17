@@ -13,6 +13,7 @@ import { ExampleKeymap } from './exampleKeymap'
 import { Example, ExampleLineBreak, ExampleText, SubExample } from './exampleNodes'
 import { ExampleNumbering } from './exampleNumbering'
 import { ExampleSelecting } from './exampleSelecting'
+import { JosaAdjust } from './josaAdjust'
 import { Reference } from './reference'
 import { ReferencePicker } from './referencePicker'
 
@@ -37,6 +38,7 @@ export function createEditor(
       Reference,
       ExampleIds,
       ExampleNumbering.configure({ settings }),
+      JosaAdjust,
       ExampleKeymap,
       ExampleSelecting,
       Clipboard,
