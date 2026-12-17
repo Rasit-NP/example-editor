@@ -10,8 +10,8 @@ interface HelpSection {
   /** 하려는 일과 그때 누르는 키 */
   keys?: readonly (readonly [action: string, keys: string])[]
   notes?: readonly string[]
-  /** 알림 아래에 한 줄에 여러 개씩 늘어놓는 짧은 글 */
-  items?: readonly string[]
+  /** 알림 아래에 접어 두는 목록. `summary`를 누르면 짧은 글을 한 줄에 여러 개씩 펼쳐 보여 준다. */
+  folded?: { summary: string; items: readonly string[] }
 }
 
 /** 도움말에 담는 내용. `로 감싼 것은 누르는 키나 입력하는 글자다. */
@@ -43,7 +43,7 @@ const SECTIONS: readonly HelpSection[] = [
       "이/가와 (이)라 두 가지는 뒤에 다른 글자가 붙지 않을 때만 고칩니다. 예를 들어 '(2)라벨'은 그대로 둡니다.",
     ],
     // 실제로 맞추는 목록에서 만든다. 조사를 더하면 도움말도 따라간다.
-    items: JOSA_LABELS,
+    folded: { summary: `조사 목록 보기 (${JOSA_LABELS.length}개)`, items: JOSA_LABELS },
   },
   {
     title: '옮기기와 지우기',
@@ -110,7 +110,7 @@ function createRecentSection(): HTMLElement {
   return section
 }
 
-function createSection({ title, keys = [], notes = [], items = [] }: HelpSection): HTMLElement {
+function createSection({ title, keys = [], notes = [], folded }: HelpSection): HTMLElement {
   const section = document.createElement('section')
   const heading = document.createElement('h3')
   heading.textContent = title
@@ -138,15 +138,20 @@ function createSection({ title, keys = [], notes = [], items = [] }: HelpSection
     }
     section.append(list)
   }
-  if (items.length > 0) {
+  if (folded) {
+    // 닫힌 채로 시작한다. 창을 열 때마다 새로 만들므로 펼친 상태는 남지 않는다.
+    const details = document.createElement('details')
+    const summary = document.createElement('summary')
+    summary.textContent = folded.summary
     const list = document.createElement('ul')
     list.className = 'help-items'
-    for (const text of items) {
+    for (const text of folded.items) {
       const item = document.createElement('li')
       item.textContent = text
       list.append(item)
     }
-    section.append(list)
+    details.append(summary, list)
+    section.append(details)
   }
   return section
 }
