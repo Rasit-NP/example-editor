@@ -1,6 +1,8 @@
 import type { Editor } from '@tiptap/core'
 import { claimFirstHelp } from '../storage/helpRecord'
 import { openReadingDialog } from './readingDialog'
+import { createNoteSection, markUpdatesSeen } from './updateDialog'
+import { UPDATE_NOTES } from './updateNotes'
 
 interface HelpSection {
   title: string
@@ -71,12 +73,29 @@ const SECTIONS: readonly HelpSection[] = [
 
 /** 도움말 창을 띄운다. 닫으면 편집기로 돌아간다. 문서와 선택은 바꾸지 않는다. */
 export function openHelpDialog(editor: Editor) {
-  openReadingDialog(editor, { name: 'help', title: '도움말', content: SECTIONS.map(createSection) })
+  const content = [...SECTIONS.map(createSection)]
+  if (UPDATE_NOTES.length > 0) content.push(createRecentSection())
+  openReadingDialog(editor, { name: 'help', title: '도움말', content })
 }
 
-/** 이 PC에서 에디터를 처음 열었으면 도움말 창을 띄운다. */
-export function openHelpOnFirstVisit(editor: Editor) {
-  if (claimFirstHelp()) openHelpDialog(editor)
+/**
+ * 이 PC에서 에디터를 처음 열었으면 도움말 창을 띄우고 true를 돌려준다.
+ * 처음 쓰는 사람에게는 업데이트 알림을 보여 주지 않도록, 지금까지의 알림을 본 것으로 남긴다.
+ */
+export function openHelpOnFirstVisit(editor: Editor): boolean {
+  if (!claimFirstHelp()) return false
+  markUpdatesSeen()
+  openHelpDialog(editor)
+  return true
+}
+
+/** 맨 아래의 "최근에 바뀐 것". 업데이트 알림의 내용을 최신 버전부터 다시 보여 준다. */
+function createRecentSection(): HTMLElement {
+  const section = document.createElement('section')
+  const heading = document.createElement('h3')
+  heading.textContent = '최근에 바뀐 것'
+  section.append(heading, ...UPDATE_NOTES.map((note) => createNoteSection(note, 'h4')))
+  return section
 }
 
 function createSection({ title, keys = [], notes = [] }: HelpSection): HTMLElement {
