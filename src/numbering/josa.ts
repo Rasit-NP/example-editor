@@ -107,7 +107,14 @@ interface JosaPair {
 const I_JOSA = [
   ...['나', '나마', '며', '고', '다', '든', '든지', '랑', '란', '라고', '라는', '라며', '라면'],
   ...['라서', '라도', '라든지', '라야', '면', '지만', '므로', '니까', '야', '냐', '자'],
+  ...['거나', '든가', '라든가', '더라도', '던', '니', '기'],
 ]
+
+/**
+ * '이' 계열 가운데 뒤에 글자가 더 붙지 않을 때만 맞추는 것.
+ * `(2)라벨`이 `(3)이라벨`로 바뀌지 않게 한다.
+ */
+const STANDALONE_I_JOSA = ['라']
 
 /** 받침이 없으면 '이'와 뒤의 모음이 줄어드는 것. 예: `(3)이었다` ↔ `(2)였다` */
 const CONTRACTED_I_JOSA: readonly (readonly [final: string, open: string])[] = [
@@ -126,8 +133,19 @@ const JOSA_PAIRS: readonly JosaPair[] = [
   { final: '과', open: '와' },
   { final: '으로', open: '로', rieul: '로' },
   ...I_JOSA.map((josa) => ({ final: `이${josa}`, open: josa })),
+  ...STANDALONE_I_JOSA.map((josa) => ({ final: `이${josa}`, open: josa, isStandalone: true })),
   ...CONTRACTED_I_JOSA.map(([final, open]) => ({ final, open })),
 ]
+
+/**
+ * 맞추는 조사를 사람이 읽는 짝으로 적은 목록. 도움말에 보여 준다.
+ * 받침이 있을 때 앞에 한 글자만 더 붙으면 `(이)나`, `(으)로`처럼, 아니면 `은/는`처럼 적는다.
+ */
+export const JOSA_LABELS: readonly string[] = JOSA_PAIRS.map(({ final, open }) =>
+  final.length === open.length + 1 && final.endsWith(open)
+    ? `(${final[0]})${open}`
+    : `${final}/${open}`,
+)
 
 /** 글이 어느 조사로 시작하는지 찾기 위한 목록. 긴 것부터 맞춰 본다. 예: `이다`는 `이`보다 먼저 */
 const JOSA_FORMS: readonly { form: string; pair: JosaPair }[] = JOSA_PAIRS.flatMap((pair) => [
@@ -138,7 +156,7 @@ const JOSA_FORMS: readonly { form: string; pair: JosaPair }[] = JOSA_PAIRS.flatM
 /**
  * 참조 바로 뒤에 붙은 글 `following`이 조사로 시작하면, 받침에 맞는 조사로 고칠 자리를 알려 준다.
  * 바꾸는 글자만 고치도록 가장 짧은 자리를 준다. 고칠 것이 없으면 null이다.
- * 주격 조사 이/가 말고는 조사 뒤에 글자가 더 붙어 있어도 맞춘다.
+ * 주격 조사 이/가와 (이)라 말고는 조사 뒤에 글자가 더 붙어 있어도 맞춘다.
  * 그래서 우연히 조사와 같은 글자로 시작하는 낱말도 고쳐진다.
  */
 export function fixJosa(following: string, sound: FinalSound): JosaEdit | null {
