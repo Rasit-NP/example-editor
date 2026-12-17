@@ -154,6 +154,50 @@ export function parseNumbers(
   return targets.filter((target) => found.has(target)).map(({ id }) => id)
 }
 
+/**
+ * 가리키는 것을 `parseNumbers`가 읽을 수 있는 번호로 적는다. 목록에서 여러 개를 고르면 검색 칸에 보여 준다.
+ * 셋 이상 이어지면 범위(`3~5`, `1가~다`)로, 아니면 쉼표로 잇는다. 같은 예문의 하위 예문이 이어서 나오면
+ * 기호만 쓴다. 예: `1가~다, 마`, `1, 1가`. `targets`에 없는 id는 뺀다.
+ */
+export function formatNumbers(targets: readonly ReferenceTarget[], ids: readonly string[]): string {
+  const picked = targets.filter(({ id }) => ids.includes(id))
+  const runs: ReferenceTarget[][] = []
+  for (const target of picked) {
+    const run = runs.at(-1)
+    if (run && isNextTarget(targets, run.at(-1)!, target)) run.push(target)
+    else runs.push([target])
+  }
+  // 둘만 이어진 것은 범위로 쓰지 않는다. 화면의 기본 모양(`(3), (4)`)과 같다.
+  const items = runs.flatMap((run) => (run.length > 2 ? [run] : run.map((target) => [target])))
+
+  /** 바로 앞에 쓴 하위 예문이 든 예문의 번호 */
+  let previous: number | undefined
+  return items
+    .map((run) => {
+      const first = run[0]!
+      const last = run.length > 1 ? run.at(-1)! : undefined
+      if (first.kind === 'example') {
+        previous = undefined
+        return last ? `${first.exampleNumber}~${last.exampleNumber}` : `${first.exampleNumber}`
+      }
+      const number = previous === first.exampleNumber ? '' : `${first.exampleNumber}`
+      previous = first.exampleNumber
+      return `${number}${first.label}${last ? `~${last.label}` : ''}`
+    })
+    .join(', ')
+}
+
+/** `next`가 `target` 바로 다음 예문이거나, 같은 예문 안의 바로 다음 하위 예문인지 본다. */
+function isNextTarget(
+  targets: readonly ReferenceTarget[],
+  target: ReferenceTarget,
+  next: ReferenceTarget,
+): boolean {
+  if (target.kind !== next.kind) return false
+  if (target.kind === 'example') return next.exampleNumber === target.exampleNumber + 1
+  return targets[targets.indexOf(target) + 1] === next
+}
+
 function normalize(text: string): string {
   return text.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase()
 }
