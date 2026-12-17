@@ -1,7 +1,20 @@
 import type { Editor } from '@tiptap/core'
 import { getLabel, LABEL_SCHEMES, type LabelScheme } from '../numbering/label'
-import { applyFormat, type NumberingSettings } from '../numbering/numbering'
-import { isValidFormat, REQUIRED_TOKENS, type FormatKey } from '../numbering/settings'
+import {
+  applyFormat,
+  computeNumbering,
+  resolveReference,
+  type NumberingSettings,
+  type PairStyle,
+} from '../numbering/numbering'
+import {
+  isValidFormat,
+  isValidJoiner,
+  PAIR_STYLES,
+  REQUIRED_TOKENS,
+  type FormatKey,
+  type JoinerKey,
+} from '../numbering/settings'
 import { getNumberingSettings, setNumberingSettings } from './exampleNumbering'
 import { openModal } from './modalDialog'
 
@@ -11,25 +24,76 @@ const SCHEME_NAMES: Record<LabelScheme, string> = {
   roman: '로마자',
 }
 
-/** 형식을 고르는 줄. 보기에 없는 형식은 직접 입력한다. */
-const FORMAT_ROWS: readonly { key: FormatKey; name: string; presets: readonly string[] }[] = [
-  { key: 'exampleFormat', name: '예문 번호', presets: ['({n})', '[{n}]', '{n}.'] },
-  { key: 'subExampleFormat', name: '하위 예문 기호', presets: ['{s}.', '{s})', '({s})'] },
-  { key: 'exampleReferenceFormat', name: '예문 참조', presets: ['({n})', '[{n}]'] },
-  {
-    key: 'subExampleReferenceFormat',
-    name: '하위 예문 참조',
-    presets: ['({n}{s})', '({n}){s}', '({n}-{s})'],
-  },
-]
-
-/** 목록에서 [직접 입력]을 나타내는 값. 번호나 기호가 없어서 형식과 겹치지 않는다. */
-const CUSTOM = 'custom'
+/** 글을 고르는 줄. 보기에 없는 것은 직접 입력한다. */
+interface TextRow {
+  key: FormatKey | JoinerKey
+  name: string
+  presets: readonly string[]
+  /** 이 글을 쓰면 어떻게 보이는지 */
+  preview: (value: string, settings: Readonly<NumberingSettings>) => string
+}
 
 const MISSING_REASONS = {
   '{n}': '{n}이 없어서 적용할 수 없습니다. 예문 번호가 들어갈 자리에 {n}을 넣어 주세요.',
   '{s}': '{s}가 없어서 적용할 수 없습니다. 하위 예문 기호가 들어갈 자리에 {s}를 넣어 주세요.',
 }
+const EMPTY_REASON = '비워 둘 수 없습니다. 넣을 글이나 기호를 입력해 주세요.'
+
+/** 미리 보기에 쓰는 문서: 예문 (1)~(5)가 있고 (1)에 하위 예문 가~다가 있다. */
+const SAMPLE = [
+  { id: 'e1', subExampleIds: ['s1', 's2', 's3'] },
+  ...['e2', 'e3', 'e4', 'e5'].map((id) => ({ id, subExampleIds: [] })),
+]
+
+/** 미리 보기 문서에서 `targetIds`를 가리키는 참조가 보일 글자 */
+function previewReference(targetIds: string[], settings: Readonly<NumberingSettings>): string {
+  return resolveReference(computeNumbering(SAMPLE, settings), targetIds, settings).text
+}
+
+function formatRow(key: FormatKey, name: string, presets: readonly string[]): TextRow {
+  const isSub = key === 'subExampleFormat' || key === 'subExampleReferenceFormat'
+  const preview = (format: string, settings: Readonly<NumberingSettings>) =>
+    applyFormat(format, 1, isSub ? getLabel(settings.labelScheme, 1) : undefined)
+  return { key, name, presets, preview }
+}
+
+const TEXT_ROWS: readonly TextRow[] = [
+  formatRow('exampleFormat', '예문 번호', ['({n})', '[{n}]', '{n}.']),
+  formatRow('subExampleFormat', '하위 예문 기호', ['{s}.', '{s})', '({s})']),
+  formatRow('exampleReferenceFormat', '예문 참조', ['({n})', '[{n}]']),
+  formatRow('subExampleReferenceFormat', '하위 예문 참조', ['({n}{s})', '({n}){s}', '({n}-{s})']),
+  {
+    key: 'rangeSymbol',
+    name: '범위 기호',
+    presets: ['~', '-'],
+    preview: (rangeSymbol, settings) =>
+      previewReference(['e3', 'e4', 'e5'], { ...settings, rangeSymbol }),
+  },
+  {
+    key: 'listSeparator',
+    name: '묶음 사이',
+    presets: [', ', ','],
+    preview: (listSeparator, settings) =>
+      previewReference(['s1', 's3'], { ...settings, listSeparator }),
+  },
+]
+
+const PAIR_STYLE_NAMES: Record<PairStyle, string> = { list: '묶음', range: '범위' }
+
+function isValidText(key: FormatKey | JoinerKey, value: string): boolean {
+  return key === 'rangeSymbol' || key === 'listSeparator'
+    ? isValidJoiner(value)
+    : isValidFormat(key, value)
+}
+
+function explainInvalid(key: FormatKey | JoinerKey): string {
+  return key === 'rangeSymbol' || key === 'listSeparator'
+    ? EMPTY_REASON
+    : MISSING_REASONS[REQUIRED_TOKENS[key]]
+}
+
+/** 목록에서 [직접 입력]을 나타내는 값. 번호나 기호가 없어서 형식과 겹치지 않는다. */
+const CUSTOM = 'custom'
 
 /**
  * 표기 설정을 바꾸는 창을 띄운다. 바꾸면 문서에 바로 반영하고 `onChoose`로 새 설정을 알린다.
@@ -43,6 +107,8 @@ export function openSettingsDialog(
   const choose = (change: Partial<NumberingSettings>) => {
     setNumberingSettings(editor, { ...current(), ...change })
     onChoose?.(current())
+    // 보기의 미리 보기는 다른 설정에도 따른다.
+    for (const refresh of refreshRows) refresh()
   }
 
   const dom = document.createElement('dialog')
@@ -60,7 +126,8 @@ export function openSettingsDialog(
   }
   schemeSelect.value = current().labelScheme
 
-  const refreshRows = FORMAT_ROWS.map(({ key, name, presets }) => {
+  const refreshRows: (() => void)[] = []
+  for (const { key, name, presets, preview } of TEXT_ROWS) {
     const { row, select } = addSelect(dom, `settings-${key}`, name)
     const options = presets.map((preset) => new Option('', preset))
     select.append(...options, new Option('직접 입력', CUSTOM))
@@ -71,7 +138,7 @@ export function openSettingsDialog(
     input.type = 'text'
     input.autocomplete = 'off'
     input.spellcheck = false
-    input.setAttribute('aria-label', `${name} 형식 직접 입력`)
+    input.setAttribute('aria-label', `${name} 직접 입력`)
     const message = document.createElement('p')
     message.id = `settings-${key}-message`
     message.setAttribute('role', 'status')
@@ -79,23 +146,20 @@ export function openSettingsDialog(
     custom.append(input, message)
     row.append(custom)
 
-    const preview = (format: string) =>
-      applyFormat(format, 1, key.startsWith('sub') ? getLabel(current().labelScheme, 1) : undefined)
-
-    /** 보기와 미리 보기를 지금의 기호 체계로 보여 주고, 입력한 형식을 쓸 수 있는지 알린다. */
+    /** 보기와 미리 보기를 지금의 설정으로 보여 주고, 입력한 글을 쓸 수 있는지 알린다. */
     const refresh = () => {
-      for (const option of options) option.text = preview(option.value)
+      for (const option of options) option.text = preview(option.value, current())
       custom.hidden = select.value !== CUSTOM
-      const isValid = isValidFormat(key, input.value)
+      const isValid = isValidText(key, input.value)
       input.setAttribute('aria-invalid', String(!isValid))
       message.className = isValid ? '' : 'invalid'
       message.textContent = isValid
-        ? `이렇게 보입니다: ${preview(input.value)}`
-        : MISSING_REASONS[REQUIRED_TOKENS[key]]
+        ? `이렇게 보입니다: ${preview(input.value, current())}`
+        : explainInvalid(key)
     }
     const applyInput = () => {
       const isChanged = input.value !== current()[key]
-      if (isChanged && isValidFormat(key, input.value)) choose({ [key]: input.value })
+      if (isChanged && isValidText(key, input.value)) choose({ [key]: input.value })
     }
 
     select.addEventListener('change', () => {
@@ -115,16 +179,30 @@ export function openSettingsDialog(
       if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) applyInput()
     })
 
-    const format = current()[key]
-    select.value = presets.includes(format) ? format : CUSTOM
-    input.value = format
+    const value = current()[key]
+    select.value = presets.includes(value) ? value : CUSTOM
+    input.value = value
     refresh()
-    return refresh
-  })
+    refreshRows.push(refresh)
+  }
+
+  const pairSelect = addSelect(dom, 'settings-pairStyle', '이어진 두 개').select
+  const pairOptions = PAIR_STYLES.map((style) => new Option('', style))
+  pairSelect.append(...pairOptions)
+  const refreshPair = () => {
+    for (const option of pairOptions) {
+      const pairStyle = option.value as PairStyle
+      const shown = previewReference(['s1', 's2'], { ...current(), pairStyle })
+      option.text = `${PAIR_STYLE_NAMES[pairStyle]} ${shown}`
+    }
+  }
+  pairSelect.value = current().pairStyle
+  refreshPair()
+  refreshRows.push(refreshPair)
+  pairSelect.addEventListener('change', () => choose({ pairStyle: pairSelect.value as PairStyle }))
 
   schemeSelect.addEventListener('change', () => {
     choose({ labelScheme: schemeSelect.value as LabelScheme })
-    for (const refresh of refreshRows) refresh()
   })
 
   const help = document.createElement('p')
