@@ -12,6 +12,14 @@ describe('알림 파일', () => {
     }
   })
 
+  it('1.2.0에 묶음·범위 참조와 참조 고치기가 있다', () => {
+    const note = UPDATE_NOTES.find(({ version }) => version === '1.2.0')!
+    const text = note.items.join(' ')
+    expect(text).toContain('(3)~(5)')
+    expect(text).toContain('Ctrl+K')
+    expect(text).toContain('[설정]')
+  })
+
   it('설명은 건너뛰고 최신 버전부터 늘어놓는다', () => {
     const text = [
       '# 설명',

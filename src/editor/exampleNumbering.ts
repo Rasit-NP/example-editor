@@ -150,7 +150,7 @@ function numberDocument(
   // 뒤에 나오는 예문도 가리킬 수 있으므로 번호를 모두 매긴 다음에 참조를 본다.
   doc.descendants((node, pos) => {
     if (node.type.name !== 'reference') return
-    const { status, text } = resolveReference(numbering, node.attrs.targetId)
+    const { status, text } = resolveReference(numbering, node.attrs.targetIds, settings)
     const spec = { displayText: text, broken: status === 'broken' }
     if (spec.broken) brokenReferences.push(pos)
     decorations.push(Decoration.node(pos, pos + node.nodeSize, {}, spec))

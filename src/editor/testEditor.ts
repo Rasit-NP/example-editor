@@ -55,6 +55,7 @@ export class TestClipboard {
  * ```
  * `|`는 커서다. 두 번 쓰면 그 사이를 선택한 것이다. `/`는 줄바꿈이다.
  * `[(1가)]`는 화면에 `(1가)`로 보이는 참조다. 없는 번호를 쓰면 오류 참조가 된다.
+ * 여럿을 가리키는 참조는 넣을 때 `[(3)+(4)+(5)]`처럼 `+`로 잇고, 읽을 때는 화면에 보이는 `[(3)~(5)]`로 읽는다.
  */
 export class TestEditor {
   readonly element = document.createElement('div')
@@ -279,7 +280,9 @@ export class TestEditor {
     const marks: number[] = []
     this.editor.state.doc.descendants((node, pos) => {
       if (node.type.name === 'reference') {
-        tr.setNodeAttribute(pos, 'targetId', idByText.get(node.attrs.targetId) ?? 'missing')
+        const texts: readonly string[] = node.attrs.targetIds
+        const ids = texts.map((text) => idByText.get(text) ?? 'missing')
+        tr.setNodeAttribute(pos, 'targetIds', ids)
       }
       for (const { index } of (node.text ?? '').matchAll(/\|/g)) marks.push(pos + index)
     })
@@ -319,7 +322,9 @@ function parseText(text: string): JSONContent[] {
     .map((part) => {
       if (part === '/') return { type: 'hardBreak' }
       // 문서를 불러온 다음에 번호를 대상의 id로 바꾼다.
-      if (part.startsWith('[')) return { type: 'reference', attrs: { targetId: part.slice(1, -1) } }
+      if (part.startsWith('[')) {
+        return { type: 'reference', attrs: { targetIds: part.slice(1, -1).split('+') } }
+      }
       return { type: 'text', text: part }
     })
 }

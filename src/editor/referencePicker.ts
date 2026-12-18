@@ -2,6 +2,7 @@ import { Extension } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model'
 import {
+  NodeSelection,
   Plugin,
   PluginKey,
   Selection,
@@ -10,10 +11,12 @@ import {
   type EditorState,
 } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
+import { resolveReference } from '../numbering/numbering'
 import { afterComposition } from './composition'
 import { startAction } from './exampleCommands'
+import { fixJosaAround } from './josaAdjust'
 import { runCommand } from './exampleKeymap'
-import { getNumbering } from './exampleNumbering'
+import { getNumbering, getNumberingSettings } from './exampleNumbering'
 import { ExampleSelection } from './exampleSelection'
 import { createReference } from './reference'
 import { createReferencePopup, isReferenceShortcut, type ReferencePopup } from './referencePopup'
@@ -22,10 +25,14 @@ import { findExampleBefore, listTargets } from './referenceTargets'
 /** 본문이나 예문에 입력하면 참조 목록이 열리는 글자 */
 const TRIGGER = '(('
 
-/** 목록이 열려 있는 동안 참조가 들어갈 자리. `((`로 열었으면 그 두 글자의 범위다. */
+/**
+ * 목록이 열려 있는 동안 참조가 들어갈 자리. `((`로 열었으면 그 두 글자의 범위다.
+ * 이미 넣은 참조를 고치려고 열었으면 그 참조의 범위이고 `isEdit`이 true다.
+ */
 interface Place {
   from: number
   to: number
+  isEdit?: boolean
 }
 
 const pickerKey = new PluginKey<Place | null>('referencePicker')
@@ -65,7 +72,10 @@ export const ReferencePicker = Extension.create({
   },
 })
 
-/** Ctrl+K와 [참조] 버튼: 커서 자리나 선택한 글의 끝에 참조를 넣는 목록을 연다. */
+/**
+ * Ctrl+K와 [참조] 버튼: 커서 자리나 선택한 글의 끝에 참조를 넣는 목록을 연다.
+ * 참조 하나를 선택했으면 그 참조가 가리키는 것을 고치는 목록을 연다.
+ */
 export const openReferencePicker: Command = (_state, dispatch, view) => {
   if (!dispatch || !view) return true
   if (!view.composing) {
@@ -82,6 +92,10 @@ function openAtSelection(view: EditorView) {
   // 초점이 목록으로 간 뒤에는 화면이 넘어가지 않으므로, 열기 전에 커서를 보이게 한다.
   view.dispatch(view.state.tr.scrollIntoView())
   const { doc, selection, tr } = view.state
+  if (isReferenceSelection(selection)) {
+    view.dispatch(tr.setMeta(pickerKey, { from: selection.from, to: selection.to, isEdit: true }))
+    return
+  }
   // 전체를 선택했을 때처럼 선택의 끝이 글 밖이면 바로 앞의 글 끝을 쓴다.
   const textEnd = selection.$to.parent.inlineContent
     ? selection.to
@@ -140,6 +154,10 @@ function openWhileComposing(view: EditorView, event: KeyboardEvent): boolean {
 
 /** 목록이 열린 동안 문서가 바뀌면 자리를 따라가고, 자리가 없어졌으면 닫는다. */
 function keepPlace(doc: ProseMirrorNode, before: Place, after: Place): Place | null {
+  if (before.isEdit) {
+    const isKept = after.to - after.from === 1 && doc.nodeAt(after.from)?.type.name === 'reference'
+    return isKept ? { ...after, isEdit: true } : null
+  }
   if (before.from === before.to) {
     const pos = after.from
     return doc.resolve(pos).parent.inlineContent ? { from: pos, to: pos } : null
@@ -151,13 +169,19 @@ function keepPlace(doc: ProseMirrorNode, before: Place, after: Place): Place | n
 /** 플러그인 상태에 따라 목록을 띄우고 닫는다. */
 function showPopup(view: EditorView) {
   let popup: ReferencePopup | null = null
+  /** 목록을 만드는 동안 다시 불려도 두 번 열지 않는다. 검색 칸의 초점과 선택이 편집기의 갱신을 부를 수 있다. */
+  let isOpening = false
 
-  const open = ({ to }: Place) => {
+  const open = ({ from, to, isEdit }: Place) => {
+    const editing = isEdit ? view.state.doc.nodeAt(from) : null
     popup = createReferencePopup({
       targets: listTargets(view.state),
       initialId: findExampleBefore(view.state.doc, to),
+      initialIds: editing?.attrs.targetIds,
       getAnchor: () => view.coordsAtPos(pickerKey.getState(view.state)?.to ?? to),
-      onChoose: ({ id }) => insertReference(view, id),
+      describe: (ids) =>
+        resolveReference(getNumbering(view.state), ids, getNumberingSettings(view.state)).text,
+      onChoose: (ids) => (isEdit ? editReference(view, ids) : insertReference(view, ids)),
       onCancel: (query, by) => cancel(view, query, by === 'escape'),
     })
     popup.focus()
@@ -166,8 +190,15 @@ function showPopup(view: EditorView) {
   return {
     update: (_view: EditorView, previous: EditorState) => {
       const place = pickerKey.getState(view.state)
-      if (place && !popup) open(place)
-      else if (!place && popup) {
+      if (isOpening) return
+      if (place && !popup) {
+        isOpening = true
+        try {
+          open(place)
+        } finally {
+          isOpening = false
+        }
+      } else if (!place && popup) {
         popup.destroy()
         popup = null
       } else if (popup && getNumbering(previous) !== getNumbering(view.state)) {
@@ -178,7 +209,7 @@ function showPopup(view: EditorView) {
   }
 }
 
-function insertReference(view: EditorView, targetId: string) {
+function insertReference(view: EditorView, targetIds: readonly string[]) {
   // 초점이 편집기에 있어야 커서를 따라 화면이 넘어간다.
   view.focus()
   const { state } = view
@@ -187,11 +218,39 @@ function insertReference(view: EditorView, targetId: string) {
 
   const { from, to } = place
   const marks = state.storedMarks ?? state.doc.resolve(to).marks()
-  const tr = startAction(state).replaceWith(from, to, createReference(state.schema, targetId, marks))
+  const tr = startAction(state).replaceWith(from, to, createReference(state.schema, targetIds, marks))
   tr.setSelection(TextSelection.create(tr.doc, from + 1)).setMeta(pickerKey, null)
   view.dispatch(tr.scrollIntoView())
   // 이어서 입력하는 글과도 따로 실행 취소되게 한다.
   view.dispatch(closeHistory(view.state.tr))
+}
+
+/**
+ * 고르던 참조가 가리키는 것만 바꾼다. 글자 모양은 그대로 두고, 바로 뒤의 조사는 새 번호에 맞춘다.
+ * 실행 취소 한 번에 돌아온다. 참조는 선택한 채로 둔다.
+ */
+function editReference(view: EditorView, targetIds: readonly string[]) {
+  view.focus()
+  const { state } = view
+  const place = pickerKey.getState(state)
+  if (!place) return
+
+  const node = state.doc.nodeAt(place.from)
+  const isSame =
+    node?.attrs.targetIds.length === targetIds.length &&
+    targetIds.every((id, index) => node.attrs.targetIds[index] === id)
+  if (isSame) {
+    view.dispatch(state.tr.setMeta(pickerKey, null).scrollIntoView())
+    return
+  }
+  const tr = startAction(state).setNodeAttribute(place.from, 'targetIds', [...targetIds])
+  tr.setSelection(NodeSelection.create(tr.doc, place.from)).setMeta(pickerKey, null)
+  view.dispatch(fixJosaAround(tr).scrollIntoView())
+  view.dispatch(closeHistory(view.state.tr))
+}
+
+function isReferenceSelection(selection: Selection): selection is NodeSelection {
+  return selection instanceof NodeSelection && selection.node.type.name === 'reference'
 }
 
 /**
@@ -204,7 +263,7 @@ function cancel(view: EditorView, query: string, scroll: boolean) {
   const place = pickerKey.getState(view.state)
   if (!place) return
 
-  if (place.from < place.to && query !== '') {
+  if (!place.isEdit && place.from < place.to && query !== '') {
     tr.insertText(query, place.to)
     tr.setSelection(TextSelection.create(tr.doc, place.to + query.length))
   }

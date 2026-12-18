@@ -1,5 +1,5 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import { resolveReference, type Numbering } from '../numbering/numbering'
+import { resolveReference, type Numbering, type ReferenceSettings } from '../numbering/numbering'
 
 /** 번호, 기호, 참조가 글자로 확정된 글. 두 형식의 글자와 줄은 같다. */
 export interface HangulText {
@@ -24,11 +24,19 @@ interface Line {
  * 본문, 예문, 예문의 글, 하위 예문을 한글에 붙일 글로 바꾼다.
  * 번호는 다시 매기지 않고 문서 전체에서 매긴 `numbering`을 쓰므로 문서의 일부만 주어도 된다.
  */
-export function toHangulText(nodes: readonly ProseMirrorNode[], numbering: Numbering): HangulText {
+export function toHangulText(
+  nodes: readonly ProseMirrorNode[],
+  numbering: Numbering,
+  settings: Readonly<ReferenceSettings>,
+): HangulText {
   const lines = nodes.flatMap((node) => toLines(node, numbering))
+  const getText = (node: ProseMirrorNode): string =>
+    node.type.name === 'reference'
+      ? resolveReference(numbering, node.attrs.targetIds, settings).text
+      : (node.text ?? '')
   return {
-    text: lines.map((line) => writeText(line, numbering)).join(LINE_END),
-    html: lines.map((line) => writeHtml(line, numbering)).join(''),
+    text: lines.map((line) => writeText(line, getText)).join(LINE_END),
+    html: lines.map((line) => writeHtml(line, getText)).join(''),
   }
 }
 
@@ -81,13 +89,16 @@ function getMarker(node: ProseMirrorNode, numbering: Numbering): string {
   return numbering.get(node.attrs.id)?.displayText ?? ''
 }
 
-function writeText({ prefix, content }: Line, numbering: Numbering): string {
-  return prefix + content.map((node) => getText(node, numbering)).join('')
+/** 줄 안의 글이나 참조를 화면에 보이는 글자로 읽는다. */
+type GetText = (node: ProseMirrorNode) => string
+
+function writeText({ prefix, content }: Line, getText: GetText): string {
+  return prefix + content.map(getText).join('')
 }
 
-function writeHtml({ prefix, content }: Line, numbering: Numbering): string {
+function writeHtml({ prefix, content }: Line, getText: GetText): string {
   const inline = content.map((node) => {
-    let html = escapeHtml(getText(node, numbering))
+    let html = escapeHtml(getText(node))
     if (node.marks.some(({ type }) => type.name === 'underline')) html = `<u>${html}</u>`
     if (node.marks.some(({ type }) => type.name === 'bold')) html = `<b>${html}</b>`
     return html
@@ -95,11 +106,6 @@ function writeHtml({ prefix, content }: Line, numbering: Numbering): string {
   const html = escapeHtml(prefix) + inline.join('')
   // HTML은 탭과 이어진 공백을 하나로 합치고 빈 문단을 없애므로, 그대로 남게 한다.
   return `<p style="white-space: pre-wrap">${html || '<br>'}</p>`
-}
-
-function getText(node: ProseMirrorNode, numbering: Numbering): string {
-  if (node.type.name === 'reference') return resolveReference(numbering, node.attrs.targetId).text
-  return node.text ?? ''
 }
 
 function escapeHtml(text: string): string {

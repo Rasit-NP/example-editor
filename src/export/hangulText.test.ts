@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { getNumbering, setNumberingSettings } from '../editor/exampleNumbering'
+import {
+  getNumbering,
+  getNumberingSettings,
+  setNumberingSettings,
+} from '../editor/exampleNumbering'
 import { TestEditor } from '../editor/testEditor'
 import { DEFAULT_NUMBERING_SETTINGS } from '../numbering/numbering'
 import { toHangulText } from './hangulText'
@@ -13,7 +17,7 @@ function open(...lines: string[]) {
 /** 문서 전체를 바꾼다. */
 function convert() {
   const { state } = test.editor
-  return toHangulText(state.doc.children, getNumbering(state))
+  return toHangulText(state.doc.children, getNumbering(state), getNumberingSettings(state))
 }
 
 /** HTML을 화면에 그렸을 때의 문단. 빈 문단은 줄바꿈 하나로 높이를 지킨다. */

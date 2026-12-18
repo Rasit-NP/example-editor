@@ -4,10 +4,11 @@ import type { Mark, Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import { toHangulText } from '../export/hangulText'
-import type { Numbering } from '../numbering/numbering'
+import type { Numbering, ReferenceSettings } from '../numbering/numbering'
+import { upgradeReferences } from '../storage/documentFormat'
 import { afterComposition } from './composition'
 import { startAction } from './exampleCommands'
-import { getNumbering } from './exampleNumbering'
+import { getNumbering, getNumberingSettings } from './exampleNumbering'
 import { insertContent, pasteContent } from './pasteContent'
 import { readSelectedContent, removeSelectedContent, setCursorAt } from './selectedContent'
 
@@ -58,7 +59,7 @@ function handleCopy(view: EditorView, event: ClipboardEvent): boolean {
   const content = readSelectedContent(state.doc, state.selection)
   if (!content) return true
 
-  writeClipboard(data, content.nodes, getNumbering(state))
+  writeClipboard(data, content.nodes, getNumbering(state), getNumberingSettings(state))
 
   if (event.type === 'cut' && view.editable) {
     const tr = startAction(state)
@@ -135,15 +136,16 @@ function handleDrop(view: EditorView, event: DragEvent): boolean {
 }
 
 /**
- * 한글에 붙일 글을 일반 텍스트와 HTML로 담는다. 번호, 기호, 참조는 `numbering`의 글자로 들어간다.
+ * 한글에 붙일 글을 일반 텍스트와 HTML로 담는다. 번호, 기호, 참조는 `numbering`과 `settings`의 글자로 들어간다.
  * 이 편집기에 붙이면 글자가 아니라 원래 내용을 되살린다.
  */
 export function writeClipboard(
   data: DataTransfer,
   nodes: readonly ProseMirrorNode[],
   numbering: Numbering,
+  settings: Readonly<ReferenceSettings>,
 ) {
-  const { text, html } = toHangulText(nodes, numbering)
+  const { text, html } = toHangulText(nodes, numbering, settings)
   data.clearData()
   data.setData('text/html', writeContent(nodes) + html)
   data.setData('text/plain', text)
@@ -166,7 +168,10 @@ function readContent(data: DataTransfer, schema: Schema): ProseMirrorNode[] | nu
     .querySelector<HTMLMetaElement>(`meta[name="${CONTENT_NAME}"]`)
   if (!meta) return null
   try {
-    const nodes = (JSON.parse(meta.content) as unknown[]).map((json) => schema.nodeFromJSON(json))
+    // 이 버전이 나오기 전에 열어 둔 탭에서 복사한 것일 수 있다.
+    const nodes = (JSON.parse(meta.content) as unknown[]).map((json) =>
+      schema.nodeFromJSON(upgradeReferences(json)),
+    )
     for (const node of nodes) node.check()
     return nodes.every(({ type }) => CONTENT_NODES.includes(type.name)) ? nodes : null
   } catch {

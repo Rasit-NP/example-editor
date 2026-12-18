@@ -24,7 +24,7 @@ function displayTexts(examples: ExampleSummary[], ...ids: string[]) {
 
 /** 주어진 id를 가리키는 참조가 보여 주는 글자 */
 function referenceText(examples: ExampleSummary[], targetId: string) {
-  return resolveReference(computeNumbering(examples), targetId).text
+  return resolveReference(computeNumbering(examples), [targetId], DEFAULT_NUMBERING_SETTINGS).text
 }
 
 describe('computeNumbering', () => {
@@ -51,6 +51,7 @@ describe('computeNumbering', () => {
     expect(numbering.get('x2')).toEqual({
       kind: 'subExample',
       number: 1,
+      order: 2,
       label: '나',
       displayText: '나.',
       referenceText: '(1나)',
@@ -58,6 +59,7 @@ describe('computeNumbering', () => {
     expect(numbering.get('y1')).toEqual({
       kind: 'subExample',
       number: 2,
+      order: 1,
       label: '가',
       displayText: '가.',
       referenceText: '(2가)',
@@ -135,17 +137,17 @@ describe('resolveReference', () => {
   it('대상이 있으면 정상 참조로 표시한다', () => {
     const numbering = computeNumbering([example('x', 'x1')])
 
-    expect(resolveReference(numbering, 'x')).toEqual({ status: 'ok', text: '(1)' })
-    expect(resolveReference(numbering, 'x1')).toEqual({ status: 'ok', text: '(1가)' })
+    expect(resolveReference(numbering, ['x'], DEFAULT_NUMBERING_SETTINGS)).toEqual({ status: 'ok', text: '(1)' })
+    expect(resolveReference(numbering, ['x1'], DEFAULT_NUMBERING_SETTINGS)).toEqual({ status: 'ok', text: '(1가)' })
   })
 
   it('대상이 없으면 오류 참조로 표시한다', () => {
     const before = [example('x'), example('y', 'y1')]
     const after = [example('x')]
 
-    expect(resolveReference(computeNumbering(before), 'y').status).toBe('ok')
-    expect(resolveReference(computeNumbering(after), 'y')).toEqual({ status: 'broken', text: '(??)' })
-    expect(resolveReference(computeNumbering(after), 'y1')).toEqual({ status: 'broken', text: '(??)' })
+    expect(resolveReference(computeNumbering(before), ['y'], DEFAULT_NUMBERING_SETTINGS).status).toBe('ok')
+    expect(resolveReference(computeNumbering(after), ['y'], DEFAULT_NUMBERING_SETTINGS)).toEqual({ status: 'broken', text: '(??)' })
+    expect(resolveReference(computeNumbering(after), ['y1'], DEFAULT_NUMBERING_SETTINGS)).toEqual({ status: 'broken', text: '(??)' })
   })
 })
 
@@ -178,5 +180,98 @@ describe('수용 시나리오', () => {
     expect(displayTexts(after, 'a2', 'b1', 'b2')).toEqual(['가.', '나.', '다.'])
     expect(referenceText(after, 'a3')).toBe('(1나)')
     expect(referenceText(after, 'b1')).toBe('(2나)')
+  })
+})
+
+describe('묶음·범위 참조', () => {
+  /** 예문 (1)~(8). (1)에는 하위 예문 가~바, (2)에는 가~나가 있다. */
+  const examples = [
+    example('e1', 'a', 'b', 'c', 'd', 'e', 'f'),
+    example('e2', 'g', 'h'),
+    ...['e3', 'e4', 'e5', 'e6', 'e7', 'e8'].map((id) => example(id)),
+  ]
+
+  function show(targetIds: string[], settings: Partial<NumberingSettings> = {}) {
+    const numbering = computeNumbering(examples, { ...DEFAULT_NUMBERING_SETTINGS, ...settings })
+    return resolveReference(numbering, targetIds, { ...DEFAULT_NUMBERING_SETTINGS, ...settings })
+      .text
+  }
+
+  it.each([
+    ['셋 이상 이어진 예문은 범위', ['e3', 'e4', 'e5'], '(3)~(5)'],
+    ['둘이 이어진 예문은 묶음', ['e3', 'e4'], '(3), (4)'],
+    ['하나면 지금과 같다', ['e3'], '(3)'],
+    ['떨어진 예문은 묶음', ['e3', 'e5', 'e8'], '(3), (5), (8)'],
+    ['범위와 떨어진 것', ['e3', 'e4', 'e5', 'e8'], '(3)~(5), (8)'],
+    ['셋 이상 이어진 하위 예문은 범위', ['a', 'b', 'c'], '(1가~다)'],
+    ['둘이 이어진 하위 예문은 묶음', ['a', 'b'], '(1가, 나)'],
+    ['하위 예문의 범위와 떨어진 것', ['a', 'b', 'c', 'e'], '(1가~다, 마)'],
+    ['떨어진 하위 예문', ['a', 'c', 'e'], '(1가, 다, 마)'],
+    ['여러 예문의 하위 예문', ['a', 'b', 'g'], '(1가, 나), (2가)'],
+    ['예문과 그 하위 예문', ['e1', 'a'], '(1), (1가)'],
+  ])('%s: %s → %s', (_name, targetIds, expected) => {
+    expect(show(targetIds)).toBe(expected)
+  })
+
+  it('가리키는 것을 넣은 순서와 상관없이 문서 순서로 늘어놓고, 겹친 것은 한 번만 쓴다', () => {
+    expect(show(['e5', 'e3', 'e4', 'e3'])).toBe('(3)~(5)')
+    expect(show(['c', 'a', 'b', 'g'])).toBe('(1가~다), (2가)')
+  })
+
+  it('이어진 두 개를 범위로 보이게 할 수 있다', () => {
+    expect(show(['e3', 'e4'], { pairStyle: 'range' })).toBe('(3)~(4)')
+    expect(show(['a', 'b', 'e'], { pairStyle: 'range' })).toBe('(1가~나, 마)')
+    expect(show(['e3', 'e5'], { pairStyle: 'range' })).toBe('(3), (5)')
+  })
+
+  it('범위 기호와 묶음 사이의 글을 설정으로 바꾼다', () => {
+    const settings = { rangeSymbol: '–', listSeparator: '; ' }
+    expect(show(['e3', 'e4', 'e5', 'e8'], settings)).toBe('(3)–(5); (8)')
+    expect(show(['a', 'b', 'c', 'e', 'g'], settings)).toBe('(1가–다; 마); (2가)')
+  })
+
+  it.each([
+    ['({n}){s}', '(1)가~다'],
+    ['({n}-{s})', '(1-가~다)'],
+  ])('하위 예문 참조 형식이 %s이면 기호 자리에 넣는다: %s', (format, expected) => {
+    expect(show(['a', 'b', 'c'], { subExampleReferenceFormat: format })).toBe(expected)
+  })
+
+  it('예문 범위는 예문 참조 형식을 두 번 쓴다', () => {
+    expect(show(['e3', 'e4', 'e5'], { exampleReferenceFormat: '[{n}]' })).toBe('[3]~[5]')
+    expect(show(['a', 'b', 'c'], { labelScheme: 'roman' })).toBe('(1a~c)')
+  })
+
+  it('옮겨져서 이어지지 않게 되면 나눠서 보여 준다', () => {
+    // (3)~(5)의 (4)를 맨 뒤로 옮겼다.
+    const moved = [...examples.filter(({ id }) => id !== 'e4'), example('e4')]
+    const numbering = computeNumbering(moved)
+    const ids = ['e3', 'e4', 'e5']
+    expect(resolveReference(numbering, ids, DEFAULT_NUMBERING_SETTINGS).text).toBe('(3), (4), (8)')
+    const range = { ...DEFAULT_NUMBERING_SETTINGS, pairStyle: 'range' as const }
+    expect(resolveReference(numbering, ids, range).text).toBe('(3)~(4), (8)')
+  })
+
+  it('범위 한가운데에 새로 넣은 예문은 범위에 들어가지 않는다', () => {
+    const inserted = [...examples.slice(0, 3), example('new'), ...examples.slice(3)]
+    const numbering = computeNumbering(inserted)
+    const ids = ['e3', 'e4', 'e5']
+    expect(resolveReference(numbering, ids, DEFAULT_NUMBERING_SETTINGS).text).toBe('(3), (5), (6)')
+    const range = { ...DEFAULT_NUMBERING_SETTINGS, pairStyle: 'range' as const }
+    expect(resolveReference(numbering, ids, range).text).toBe('(3), (5)~(6)')
+  })
+
+  it('지운 것은 빼고 남은 것만 보여 준다', () => {
+    expect(show(['e3', 'gone', 'e5'])).toBe('(3), (5)')
+    expect(show(['a', 'gone', 'c'])).toBe('(1가, 다)')
+  })
+
+  it('모두 지웠으면 오류 참조다', () => {
+    const numbering = computeNumbering(examples)
+    expect(resolveReference(numbering, ['gone', 'lost'], DEFAULT_NUMBERING_SETTINGS)).toEqual({
+      status: 'broken',
+      text: '(??)',
+    })
+    expect(resolveReference(numbering, [], DEFAULT_NUMBERING_SETTINGS).status).toBe('broken')
   })
 })

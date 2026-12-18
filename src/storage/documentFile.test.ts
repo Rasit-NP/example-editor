@@ -477,7 +477,7 @@ describe('열기', () => {
       attrs: { id },
       content: [{ type: 'exampleText', content: [{ type: 'text', text: content }] }],
     })
-    const reference = { type: 'reference', attrs: { targetId: 'a' } }
+    const reference = { type: 'reference', attrs: { targetIds: ['a'] } }
     const document = {
       type: 'doc',
       content: [paragraph(reference), example('a', '하나'), example('a', '둘'), example(null, '셋')],
@@ -509,7 +509,7 @@ describe('조사 자동 맞춤', () => {
   /** 참조 뒤의 조사가 틀린 문서. 로마자 기호로 읽으면 (1a)는 받침이 없고 (1m)은 받침이 있다. */
   function wrongJosa(): string {
     const paragraph = (...content: object[]) => ({ type: 'paragraph', content })
-    const reference = (targetId: string) => ({ type: 'reference', attrs: { targetId } })
+    const reference = (id: string) => ({ type: 'reference', attrs: { targetIds: [id] } })
     const subExample = (id: string) => ({ type: 'subExample', attrs: { id } })
     const document = {
       type: 'doc',
@@ -553,6 +553,93 @@ describe('조사 자동 맞춤', () => {
     const { test, file } = start()
     await openFile(file, '맞는 조사.yemun')
     expect(textOf(test)[0]).toBe('[(1)]은 [(2)]는')
+    expect(file.getState().isDirty).toBe(false)
+  })
+})
+
+describe('묶음·범위 참조와 버전 1 파일', () => {
+  /** 버전 1의 프로그램이 `LINES`의 문서를 저장했을 때의 글 */
+  function versionOneFile(): string {
+    const paragraph = (...content: object[]) => ({ type: 'paragraph', content })
+    const text = (value: string) => ({ type: 'text', text: value })
+    const reference = (targetId: string) => ({ type: 'reference', attrs: { targetId } })
+    return JSON.stringify({
+      format: 'example-editor',
+      version: 1,
+      settings: {
+        labelScheme: 'syllable',
+        exampleFormat: '({n})',
+        subExampleFormat: '{s}.',
+        exampleReferenceFormat: '({n})',
+        subExampleReferenceFormat: '({n}{s})',
+      },
+      document: {
+        type: 'doc',
+        content: [
+          paragraph(reference('x'), text('은 '), reference('y2'), text(' '), reference('gone')),
+          {
+            type: 'example',
+            attrs: { id: 'x' },
+            content: [
+              {
+                type: 'exampleText',
+                content: [text('하나'), { type: 'hardBreak' }, reference('y')],
+              },
+            ],
+          },
+          {
+            type: 'example',
+            attrs: { id: 'y' },
+            content: [
+              { type: 'exampleText' },
+              { type: 'subExample', attrs: { id: 'y1' }, content: [text('첫째')] },
+              { type: 'subExample', attrs: { id: 'y2' }, content: [text('둘째')] },
+            ],
+          },
+        ],
+      },
+    })
+  }
+  const versionOneLines = ['[(1)]은 [(2나)] [(??)]', '(1) 하나/[(2)]', '(2) ', '가. 첫째', '나. 둘째']
+
+  it('버전 1 파일을 그대로 열고, 저장하면 버전 2로 쓰고 다시 열어도 같다', async () => {
+    files.contents.set('옛 파일.yemun', versionOneFile())
+    const { test, file } = start()
+    await openFile(file, '옛 파일.yemun')
+    expect(textOf(test)).toEqual(versionOneLines)
+    expect(file.getState().isDirty).toBe(false)
+    expect(prompts.notify).not.toHaveBeenCalled()
+    expect(getNumberingSettings(test.editor.state)).toEqual(DEFAULT_NUMBERING_SETTINGS)
+
+    await file.save()
+    const saved = JSON.parse(files.contents.get('옛 파일.yemun')!)
+    expect(saved.version).toBe(2)
+    expect(saved.document.content[0].content[0].attrs).toEqual({ targetIds: ['x'] })
+    expect(await linesIn('옛 파일.yemun')).toEqual(versionOneLines)
+  })
+
+  it('버전 1 파일의 복구본도 복구한다', () => {
+    const { test, file } = start()
+    file.restore(versionOneFile(), null)
+    expect(textOf(test)).toEqual(versionOneLines)
+    expect(file.getState().isDirty).toBe(true)
+  })
+
+  it('묶음·범위 참조와 그 설정을 저장하고 다시 열어도 그대로다', async () => {
+    const lines = ['[(1)+(2)+(3)]는 [(4가)+(4나)]', '(1) 하나', '(2) 둘', '(3) 셋', '(4) ', '가. 넷']
+    lines.push('나. 다섯')
+    const first = start(...lines)
+    const settings = { ...DEFAULT_NUMBERING_SETTINGS, rangeSymbol: '–', pairStyle: 'range' as const }
+    setNumberingSettings(first.test.editor, settings)
+    expect(textOf(first.test)[0]).toBe('[(1)–(3)]은 [(4가–나)]')
+    await saveAs(first.file, '묶음.yemun')
+
+    const { test, file } = start()
+    await openFile(file, '묶음.yemun')
+    expect(textOf(test)).toEqual(textOf(first.test))
+    expect(getNumberingSettings(test.editor.state)).toEqual(settings)
+    expect(test.editor.state.doc.toJSON()).toEqual(first.test.editor.state.doc.toJSON())
+    expect(test.editor.state.doc.toJSON()).toEqual(first.test.editor.state.doc.toJSON())
     expect(file.getState().isDirty).toBe(false)
   })
 })

@@ -5,7 +5,8 @@ import type { Decoration } from '@tiptap/pm/view'
 import { getBrokenReferences, getDisplayText, isBrokenReference } from './exampleNumbering'
 
 /**
- * 예문이나 하위 예문을 가리키는 참조. 대상의 id만 저장하고 번호는 저장하지 않는다.
+ * 예문이나 하위 예문을 가리키는 참조. 가리키는 것의 id만 저장하고 번호는 저장하지 않는다.
+ * 묶음·범위 참조는 여러 개를 가리킨다. 지워진 것의 id도 그대로 두어서, 되돌아오면 다시 보인다.
  * 보여 줄 글자는 `ExampleNumbering`이 문서나 표기 설정이 바뀔 때마다 decoration으로 전한다.
  */
 export const Reference = Node.create({
@@ -16,10 +17,11 @@ export const Reference = Node.create({
 
   addAttributes() {
     return {
-      targetId: {
-        default: null,
-        parseHTML: (element) => element.getAttribute('data-target-id'),
-        renderHTML: ({ targetId }) => (targetId ? { 'data-target-id': targetId } : {}),
+      targetIds: {
+        default: [],
+        parseHTML: readTargetIds,
+        renderHTML: ({ targetIds }) =>
+          targetIds.length > 0 ? { 'data-target-ids': targetIds.join(' ') } : {},
       },
     }
   },
@@ -57,10 +59,16 @@ export const Reference = Node.create({
 
 export function createReference(
   schema: Schema,
-  targetId: string,
+  targetIds: readonly string[],
   marks: readonly Mark[],
 ): ProseMirrorNode {
-  return getNodeType('reference', schema).create({ targetId }, null, marks)
+  return getNodeType('reference', schema).create({ targetIds: [...targetIds] }, null, marks)
+}
+
+/** HTML의 참조가 가리키는 것. 하나만 가리키던 때의 HTML도 읽는다. */
+function readTargetIds(element: HTMLElement): string[] {
+  const ids = element.getAttribute('data-target-ids') ?? element.getAttribute('data-target-id')
+  return ids?.split(' ').filter((id) => id !== '') ?? []
 }
 
 /** 선택한 곳 다음에 있는 오류 참조를 선택하고 화면에 보여 준다. 마지막 다음에는 처음으로 돌아간다. */
