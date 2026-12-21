@@ -22,3 +22,10 @@ HTMLDialogElement.prototype.showModal = function () {
 HTMLDialogElement.prototype.close = function () {
   this.open = false
 }
+
+// jsdom은 요소의 크기를 계산하지 않으므로 크기가 바뀌었다고 알릴 일도 없다.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}

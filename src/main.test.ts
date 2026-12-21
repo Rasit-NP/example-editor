@@ -155,3 +155,20 @@ it.each(['getItem', 'setItem'] as const)(
     expect(document.querySelector('[inert]')).toBeNull()
   },
 )
+
+it('줄 번호는 처음에 켜져 있고, 끄면 다시 열어도 꺼져 있다', async () => {
+  const layer = () => document.querySelector('.line-numbers')
+  const button = () => document.querySelector<HTMLButtonElement>('#toolbar [aria-pressed]')!
+  rememberHelpOnly()
+  await openPage()
+  answer('닫기')
+  expect(button().getAttribute('aria-pressed')).toBe('true')
+  expect(layer()?.getAttribute('aria-hidden')).toBe('true')
+  button().click()
+  expect(layer()).toBeNull()
+  await openPage()
+  expect(button().getAttribute('aria-pressed')).toBe('false')
+  expect(layer()).toBeNull()
+  button().click()
+  expect(layer()).not.toBeNull()
+})
