@@ -14,16 +14,20 @@ import { openSettingsDialog } from './settingsDialog'
 interface ToolbarOptions {
   /** 설정 창에서 표기 설정을 바꿀 때마다 부른다. */
   onChooseSettings?: (settings: Readonly<NumberingSettings>) => void
+  /** 처음에 줄 번호가 켜져 있는지 */
+  isLineNumbersShown?: boolean
+  /** [줄 번호]를 눌러 켜고 끌 때마다 부른다. */
+  onToggleLineNumbers?: (isShown: boolean) => void
 }
 
 /** 복사했다고 알리는 글을 보여 주는 시간(ms) */
 const COPIED_MESSAGE_TIME = 5000
 
-/** 예문과 참조를 넣는 버튼, 설정, 복사, 도움말 버튼, 오류 참조의 개수를 주어진 요소 안에 만들고 편집기에 연결한다. */
+/** 예문과 참조를 넣는 버튼, 설정, 줄 번호, 복사, 도움말 버튼, 오류 참조의 개수를 주어진 요소 안에 만들고 편집기에 연결한다. */
 export function createToolbar(
   element: HTMLElement,
   editor: Editor,
-  { onChooseSettings }: ToolbarOptions = {},
+  { onChooseSettings, isLineNumbersShown = true, onToggleLineNumbers }: ToolbarOptions = {},
 ) {
   const addButton = (label: string, title: string, action: () => void) => {
     const button = document.createElement('button')
@@ -44,6 +48,13 @@ export function createToolbar(
   const subExampleButton = addButton('하위 예문', '하위 예문 추가 (Alt+Enter)', run(addSubExample))
   addButton('참조', '참조 넣기 (Ctrl+K)', run(openReferencePicker))
   addButton('설정', '번호와 참조의 표기 바꾸기', () => openSettingsDialog(editor, onChooseSettings))
+  const lineNumbersButton = addButton('줄 번호', '왼쪽의 줄 번호 켜고 끄기', () => {
+    isLineNumbersShown = !isLineNumbersShown
+    showPressed()
+    onToggleLineNumbers?.(isLineNumbersShown)
+  })
+  const showPressed = () => lineNumbersButton.setAttribute('aria-pressed', `${isLineNumbersShown}`)
+  showPressed()
   addButton('전체 복사', '한글에 붙여 넣을 수 있게 문서 전체를 복사', () => {
     void copyDocument(editor).then((isCopied) => {
       if (isCopied) showCopied()
