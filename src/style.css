@@ -76,6 +76,30 @@ body {
   background: #f0f0f0;
 }
 
+/* 버튼이 많아서, 오류 참조의 개수와 복사했다고 알리는 글이 잘리지 않게 여백을 줄인다. */
+#toolbar button {
+  padding: 0 8px;
+}
+
+@media (max-width: 740px) {
+  #file-bar,
+  #toolbar {
+    gap: 4px;
+    padding: 8px 16px;
+  }
+}
+
+/* 켜져 있는 [줄 번호] */
+#toolbar button[aria-pressed='true'] {
+  border-color: #1a73e8;
+  background: #e8f0fe;
+  color: #1558b0;
+}
+
+#toolbar button[aria-pressed='true']:hover {
+  background: #d2e3fc;
+}
+
 #toolbar button:disabled {
   color: #aaa;
   /* 누를 수 없는 버튼을 눌러도 편집기의 커서가 사라지지 않게 도구 모음이 대신 받는다. */
@@ -112,8 +136,43 @@ body {
 }
 
 #editor {
+  position: relative;
   max-width: 800px;
   margin: 0 auto;
+}
+
+/* 줄 번호. 편집 영역의 왼쪽 여백(56px) 위에 겹쳐 놓으므로 글의 자리는 바뀌지 않는다. */
+.line-numbers {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44px;
+  color: #999;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: right;
+  /* 번호를 눌러도 그 아래의 편집 영역을 누른 것이 된다. */
+  pointer-events: none;
+  user-select: none;
+}
+
+.line-numbers div {
+  position: absolute;
+  right: 0;
+  /* `top`은 줄의 가운데다. */
+  margin-top: -8px;
+}
+
+/* 글자로 넣지 않아서, 브라우저의 찾기(Ctrl+F)에 줄 번호가 걸리지 않는다. */
+.line-numbers div::before {
+  content: attr(data-line);
+}
+
+/* 인쇄하면 줄이 접히는 자리가 화면과 달라져서 번호가 맞지 않는다. */
+@media print {
+  .line-numbers {
+    display: none;
+  }
 }
 
 #editor .tiptap {
