@@ -12,6 +12,11 @@ describe('알림 파일', () => {
     }
   })
 
+  it('1.3.0에 줄 번호가 있다', () => {
+    const note = UPDATE_NOTES.find(({ version }) => version === '1.3.0')!
+    expect(note.items.join()).toContain('줄 번호')
+  })
+
   it('1.2.0에 묶음·범위 참조와 참조 고치기가 있다', () => {
     const note = UPDATE_NOTES.find(({ version }) => version === '1.2.0')!
     const text = note.items.join(' ')
