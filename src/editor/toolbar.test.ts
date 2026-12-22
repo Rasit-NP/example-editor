@@ -75,6 +75,33 @@ describe('createToolbar', () => {
     expect(event.defaultPrevented).toBe(true)
   })
 
+  describe('[줄 번호]', () => {
+    const pressed = () => button('줄 번호').getAttribute('aria-pressed')
+
+    it.each([true, false])('처음 상태(%s)를 보여 주고, 누를 때마다 뒤집어 알린다', (isShown) => {
+      test = new TestEditor('문|단')
+      const toggled: boolean[] = []
+      createToolbar(toolbar, test.editor, {
+        isLineNumbersShown: isShown,
+        onToggleLineNumbers: (next) => toggled.push(next),
+      })
+      expect(pressed()).toBe(String(isShown))
+      button('줄 번호').click()
+      expect(pressed()).toBe(String(!isShown))
+      button('줄 번호').click()
+      expect(pressed()).toBe(String(isShown))
+      expect(toggled).toEqual([!isShown, isShown])
+    })
+
+    it('눌러도 문서와 커서가 그대로다', () => {
+      open('문|단', '(1) 하나')
+      const { doc } = test.editor.state
+      button('줄 번호').click()
+      expect(test.lines()).toEqual(['문|단', '(1) 하나'])
+      expect(test.editor.state.doc).toBe(doc)
+    })
+  })
+
   describe('오류 참조의 개수', () => {
     const count = () => toolbar.querySelector<HTMLButtonElement>('.broken-references')!
 
