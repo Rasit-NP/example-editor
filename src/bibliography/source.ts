@@ -114,11 +114,38 @@ export const SOURCE_TYPES: Readonly<Record<SourceType, SourceTypeInfo>> = {
   },
 }
 
+const FIELD_NAMES: Readonly<Record<SourceField, string>> = {
+  authors: '저자',
+  year: '연도',
+  title: '제목',
+  journal: '학술지',
+  volume: '권과 호',
+  society: '학회',
+  pages: '쪽',
+  degree: '학위',
+  university: '대학교',
+  editors: '엮은이',
+  bookTitle: '책 제목',
+  translator: '옮긴이',
+  place: '출판지',
+  publisher: '출판사',
+  url: '주소',
+  accessed: '검색일',
+}
+
 /** 학위논문의 학위 */
 export const DEGREES = ['doctor', 'master'] as const
 
 export function isPeopleField(field: SourceField): field is PeopleField {
   return field === 'authors' || field === 'editors'
+}
+
+/** 화면에 보이는 칸의 이름. 종류에 따라 다른 칸이 있다. */
+export function getFieldName(type: SourceType, field: SourceField): string {
+  if (field === 'authors' && type === 'database') return '저자(기관)'
+  const isInBook = type === 'chapter' || type === 'foreignChapter'
+  if (field === 'title' && isInBook) return '글 제목'
+  return FIELD_NAMES[field]
 }
 
 /** 비워 둘 수 없는 칸인지 본다. 사전·말뭉치·웹 자료는 연도가 없을 수 있다. */
