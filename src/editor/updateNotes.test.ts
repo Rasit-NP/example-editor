@@ -12,6 +12,12 @@ describe('알림 파일', () => {
     }
   })
 
+  it('고침만 한 1.4.2와 1.4.1도 있다', () => {
+    const versions = UPDATE_NOTES.map(({ version }) => version)
+    const expected = ['1.4.2', '1.4.1', '1.4.0', '1.3.0', '1.2.0', '1.1.0']
+    expect(versions.slice(-expected.length)).toEqual(expected)
+  })
+
   it('1.4.0에 패널, 인용, 전체 복사, 설정이 있다', () => {
     const note = UPDATE_NOTES.find(({ version }) => version === '1.4.0')!
     const text = note.items.join(' ')
