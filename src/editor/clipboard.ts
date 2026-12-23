@@ -1,13 +1,12 @@
 import { Extension } from '@tiptap/core'
-import { closeHistory } from '@tiptap/pm/history'
 import type { Mark, Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
-import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import { toHangulText } from '../export/hangulText'
 import type { Numbering, ReferenceSettings } from '../numbering/numbering'
 import { upgradeReferences } from '../storage/documentFormat'
 import { afterComposition } from './composition'
-import { startAction } from './exampleCommands'
+import { dispatchAlone, startAction } from './exampleCommands'
 import { getNumbering, getNumberingSettings } from './exampleNumbering'
 import { insertContent, pasteContent } from './pasteContent'
 import { readSelectedContent, removeSelectedContent, setCursorAt } from './selectedContent'
@@ -42,13 +41,6 @@ export const Clipboard = Extension.create({
     ]
   },
 })
-
-/** 앞뒤의 입력과 따로 실행 취소되게 적용한다. */
-function dispatchAlone(view: EditorView, tr: Transaction) {
-  if (!tr.docChanged) return
-  view.dispatch(tr)
-  view.dispatch(closeHistory(view.state.tr))
-}
 
 function handleCopy(view: EditorView, event: ClipboardEvent): boolean {
   const { state } = view

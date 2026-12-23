@@ -1,11 +1,11 @@
 import { Editor } from '@tiptap/core'
 import { Bold } from '@tiptap/extension-bold'
-import { Document } from '@tiptap/extension-document'
 import { Paragraph } from '@tiptap/extension-paragraph'
 import { Text } from '@tiptap/extension-text'
 import { Underline } from '@tiptap/extension-underline'
 import { UndoRedo } from '@tiptap/extensions'
 import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
+import { DocumentWithBibliography } from './bibliography'
 import { Clipboard } from './clipboard'
 import { DeleteWarning } from './deleteWarning'
 import { ExampleIds } from './exampleIds'
@@ -25,7 +25,7 @@ export function createEditor(
   return new Editor({
     element,
     extensions: [
-      Document,
+      DocumentWithBibliography,
       Paragraph,
       Text,
       Bold,

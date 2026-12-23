@@ -32,7 +32,10 @@ function keep(text: string, fileName: string | null) {
   const content = [{ type: 'paragraph', content: [{ type: 'text', text }] }]
   const savedAt = new Date(2020, 0, 2)
   memory.copies.set(text, {
-    text: serializeDocument({ type: 'doc', content }, DEFAULT_NUMBERING_SETTINGS),
+    text: serializeDocument(
+      { type: 'doc', attrs: { bibliography: [] }, content },
+      DEFAULT_NUMBERING_SETTINGS,
+    ),
     file: fileName && { ref: { name: fileName }, text: '', savedAt },
     keptAt: new Date(2020, 0, 2, 15, 4),
   })

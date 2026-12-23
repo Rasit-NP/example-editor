@@ -75,7 +75,8 @@ export const JosaAdjust = Extension.create({
           if (view?.composing || transactions.some((tr) => tr.getMeta('composition'))) return null
           const isChecked = transactions.some((tr) => tr.getMeta(josaKey))
           const isChanged =
-            oldState.doc !== newState.doc ||
+            // 참고문헌만 바뀌면 문서는 달라져도 글은 그대로다.
+            oldState.doc.content !== newState.doc.content ||
             getNumbering(oldState) !== getNumbering(newState) ||
             !oldState.selection.eq(newState.selection)
           if (!isChecked && !isChanged) return null
