@@ -4,7 +4,7 @@ import { readSeenUpdate, writeSeenUpdate } from '../storage/updateRecord'
 import { createFileBar } from './fileBar'
 import { TestEditor } from './testEditor'
 import { createToolbar } from './toolbar'
-import { openUpdateHistory, openUpdatesOnNewVersion } from './updateDialog'
+import { markUpdatesSeen, openUpdateHistory, openUpdatesOnNewVersion } from './updateDialog'
 import { UPDATE_NOTES, type UpdateNote } from './updateNotes'
 
 let test: TestEditor
@@ -20,6 +20,14 @@ const NOTES: UpdateNote[] = [
   { version: '1.3.0', items: ['셋째입니다.'] },
   { version: '1.2.0', items: ['둘째입니다.', '둘째의 둘째입니다.'] },
   { version: '1.1.0', items: ['첫째입니다.'] },
+]
+
+/** 고침만 한 버전이 이어진 1.4.2의 알림 파일 */
+const PATCHED_NOTES: UpdateNote[] = [
+  { version: '1.4.2', items: ['고침 둘입니다.'] },
+  { version: '1.4.1', items: ['고침 하나입니다.'] },
+  { version: '1.4.0', items: ['넷째입니다.'] },
+  ...NOTES,
 ]
 
 const versions = () => [...test.dialog()!.querySelectorAll('h3')].map((h) => h.textContent)
@@ -48,6 +56,56 @@ describe('업데이트 알림', () => {
     writeSeenUpdate(seen)
     openUpdatesOnNewVersion(test.editor, NOTES)
     expect(test.dialog()).toBeNull()
+    expect(readSeenUpdate()).toBe(seen)
+  })
+
+  it.each(['1.4.0', '1.4.1'])(
+    '%s까지 알렸으면 고침만 한 버전이 이어져도 보여 주지 않는다',
+    (seen) => {
+      test = new TestEditor('문단|')
+      writeSeenUpdate(seen)
+      openUpdatesOnNewVersion(test.editor, PATCHED_NOTES)
+      expect(test.dialog()).toBeNull()
+      expect(readSeenUpdate()).toBe(seen)
+    },
+  )
+
+  it.each(['1.3.0', '1.3.1', '1.1.0', null])(
+    '%s까지 알렸으면 고침만 한 버전을 건너뛰고 새 기능이 들어간 최신 버전을 한 번 보여 준다',
+    (seen) => {
+      test = new TestEditor('문단|')
+      if (seen) writeSeenUpdate(seen)
+      openUpdatesOnNewVersion(test.editor, PATCHED_NOTES)
+      expect(versions()).toEqual(['1.4.0 버전'])
+      expect(test.dialog()!.textContent).toContain('넷째입니다.')
+      expect(test.dialog()!.textContent).not.toContain('고침')
+      expect(readSeenUpdate()).toBe('1.4.0')
+      test.dialog()!.dispatchEvent(new Event('cancel'))
+      openUpdatesOnNewVersion(test.editor, PATCHED_NOTES)
+      expect(test.dialog()).toBeNull()
+    },
+  )
+
+  it('처음 여는 PC는 지금까지의 알림을 본 것으로 하고, 다음 새 기능부터 알린다', () => {
+    test = new TestEditor('문단|')
+    markUpdatesSeen(PATCHED_NOTES)
+    openUpdatesOnNewVersion(test.editor, PATCHED_NOTES)
+    expect(test.dialog()).toBeNull()
+    openUpdatesOnNewVersion(test.editor, [
+      { version: '1.5.0', items: ['다섯째입니다.'] },
+      ...PATCHED_NOTES,
+    ])
+    expect(versions()).toEqual(['1.5.0 버전'])
+  })
+
+  it.each([null, '1.4.0'])('고침만 한 버전만 있으면 보여 주지 않는다 (알린 버전: %s)', (seen) => {
+    test = new TestEditor('문단|')
+    if (seen) writeSeenUpdate(seen)
+    // 자리가 0으로 끝나는 10도 고침만 한 버전이다.
+    const patches = [{ version: '1.4.10', items: ['고침 열입니다.'] }, ...PATCHED_NOTES.slice(0, 2)]
+    openUpdatesOnNewVersion(test.editor, patches)
+    expect(test.dialog()).toBeNull()
+    markUpdatesSeen(patches)
     expect(readSeenUpdate()).toBe(seen)
   })
 
@@ -112,6 +170,15 @@ describe('업데이트 내역 창', () => {
       ['1.1.0 버전', '첫째입니다.'],
     ])
     expect(opened()).toEqual([true, false, false])
+  })
+
+  it('고침만 한 버전도 보여 주고, 맨 위에 있으면 그 버전만 펼쳐 둔다', () => {
+    test = new TestEditor('문단|')
+    openUpdateHistory(test.editor, PATCHED_NOTES)
+    expect(details().map((element) => element.querySelector('summary')!.textContent)).toEqual(
+      ['1.4.2', '1.4.1', '1.4.0', '1.3.0', '1.2.0', '1.1.0'].map((version) => `${version} 버전`),
+    )
+    expect(opened()).toEqual([true, false, false, false, false, false])
   })
 
   it('[업데이트 내역]을 누르면 알림 파일의 모든 버전이 나온다', async () => {
