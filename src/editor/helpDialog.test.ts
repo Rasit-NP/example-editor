@@ -6,7 +6,7 @@ import { MemoryFiles } from '../storage/memoryFiles'
 import { readSeenUpdate } from '../storage/updateRecord'
 import { TestEditor } from './testEditor'
 import { createToolbar } from './toolbar'
-import { UPDATE_NOTES } from './updateNotes'
+import { UPDATE_NOTES, findAnnouncedNote } from './updateNotes'
 
 let test: TestEditor
 let toolbar: HTMLElement
@@ -244,6 +244,6 @@ describe('처음 열 때의 도움말', () => {
   it('지금까지의 업데이트 알림을 본 것으로 남긴다', () => {
     start('문단|')
     expect(openHelpOnFirstVisit(test.editor)).toBe(true)
-    expect(readSeenUpdate()).toBe(UPDATE_NOTES[0]!.version)
+    expect(readSeenUpdate()).toBe(findAnnouncedNote(UPDATE_NOTES)!.version)
   })
 })

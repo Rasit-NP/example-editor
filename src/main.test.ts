@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { UPDATE_NOTES } from './editor/updateNotes'
+import { UPDATE_NOTES, findAnnouncedNote } from './editor/updateNotes'
 import { serializeDocument } from './storage/documentFormat'
 import { DEFAULT_DOCUMENT_SETTINGS } from './storage/documentSettings'
 import { MemoryRecovery } from './storage/memoryRecovery'
@@ -103,13 +103,13 @@ it('도움말을 본 기록만 있으면 업데이트 알림이 한 번 나오�
   expect(dialog()).toBeNull()
 })
 
-it('1.1.0까지만 본 PC에서는 최신 버전만 한 번 나오고, 지난 것은 [업데이트 내역]에서 본다', async () => {
+it('1.1.0까지만 본 PC에서는 새 기능이 들어간 최신 버전만 한 번 나오고, 지난 것은 [업데이트 내역]에서 본다', async () => {
   rememberHelpOnly()
   localStorage.setItem('example-editor:update-seen', '1.1.0')
   await openPage()
   expect(isUpdate()).toBe(true)
   const shown = [...dialog()!.querySelectorAll('h3')].map(({ textContent }) => textContent)
-  expect(shown).toEqual([`${UPDATE_NOTES[0]!.version} 버전`])
+  expect(shown).toEqual([`${findAnnouncedNote(UPDATE_NOTES)!.version} 버전`])
   answer('닫기')
   await openPage()
   expect(dialog()).toBeNull()
@@ -118,6 +118,13 @@ it('1.1.0까지만 본 PC에서는 최신 버전만 한 번 나오고, 지난 �
   await vi.waitFor(() => expect(dialog()).not.toBeNull())
   expect(dialog()!.querySelectorAll('details')).toHaveLength(UPDATE_NOTES.length)
   answer('닫기')
+})
+
+it('새 기능이 들어간 최신 버전까지 알린 PC에서는 고침만 한 버전으로 바뀌어도 알림이 나오지 않는다', async () => {
+  rememberHelpOnly()
+  localStorage.setItem('example-editor:update-seen', findAnnouncedNote(UPDATE_NOTES)!.version)
+  await openPage()
+  expect(dialog()).toBeNull()
 })
 
 it('업데이트 알림은 복구를 묻고 더 남았다고 알린 다음에 나온다', async () => {
