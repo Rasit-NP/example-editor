@@ -61,7 +61,6 @@ describe('도움말 창', () => {
       '저장',
       '한글로 옮기기',
       '설정',
-      '최근에 바뀐 것',
     ])
     expect(content().textContent).not.toContain('`')
     expect(document.activeElement).toBe(content())
@@ -220,17 +219,15 @@ describe('도움말 창', () => {
     expect(test.lines()).toEqual(['한|'])
   })
 
-  it('맨 아래의 "최근에 바뀐 것"에서 업데이트 알림을 최신 버전부터 다시 볼 수 있다', async () => {
+  it('업데이트 내역이나 그 창으로 가는 버튼과 링크가 없다', async () => {
     start('문단|')
     await openHelp()
-    // 버전마다 안쪽에 section이 있으므로 제목으로 찾는다.
-    const recent = [...content().querySelectorAll('section')].find(
-      (s) => s.querySelector('h3')?.textContent === '최근에 바뀐 것',
-    )!
-    const versions = [...recent.querySelectorAll('h4')].map((h) => h.textContent)
-    expect(versions).toEqual(UPDATE_NOTES.map(({ version }) => `${version} 버전`))
-    expect(versions).toContain('1.1.0 버전')
-    expect(recent.textContent).toContain(UPDATE_NOTES[0]!.items[0])
+    const text = test.dialog()!.textContent
+    expect(text).not.toContain('업데이트')
+    for (const { version } of UPDATE_NOTES) expect(text).not.toContain(version)
+    expect(test.dialog()!.querySelectorAll('a')).toHaveLength(0)
+    const buttons = [...test.dialog()!.querySelectorAll('button')].map((b) => b.textContent)
+    expect(buttons).toEqual(['닫기'])
   })
 })
 

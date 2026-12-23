@@ -95,8 +95,10 @@ describe('참조 목록 열기', () => {
     open('문단|', '(1) 하나')
     const toolbar = document.createElement('div')
     createToolbar(toolbar, test.editor)
-    const button = [...toolbar.children].find(({ textContent }) => textContent === '참조')
-    ;(button as HTMLButtonElement).click()
+    const button = [...toolbar.querySelectorAll('button')].find(
+      ({ textContent }) => textContent === '참조',
+    )
+    button!.click()
     expect(document.activeElement).toBe(input())
     press('Enter')
     expect(test.lines()[0]).toBe('문단[(1)]|')
@@ -787,8 +789,10 @@ describe('이미 넣은 참조 고치기', () => {
     selectReference()
     const toolbar = document.createElement('div')
     createToolbar(toolbar, test.editor)
-    const button = [...toolbar.children].find(({ textContent }) => textContent === '참조')
-    ;(button as HTMLButtonElement).click()
+    const button = [...toolbar.querySelectorAll('button')].find(
+      ({ textContent }) => textContent === '참조',
+    )
+    button!.click()
     expect(input().value).toBe('2')
     search('4')
     press('Enter')

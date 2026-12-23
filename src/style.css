@@ -1,6 +1,17 @@
-/* 화살표 키로 커서를 옮길 때처럼 브라우저가 화면을 넘길 때도 커서가 파일 줄과 도구 모음에 가리지 않게 한다. */
+/*
+ * 파일 줄(48px)과 도구 모음의 높이. 버튼이 한 줄에 들어가지 않는 좁은 창에서는 도구 모음을 두 줄로 나눈다.
+ * 스크립트는 화면에서 높이를 잰다(`topBar.ts`).
+ */
 html {
-  scroll-padding: 112px 0 24px;
+  --top-bar-height: 96px;
+  /* 화살표 키로 커서를 옮길 때처럼 브라우저가 화면을 넘길 때도 커서가 파일 줄과 도구 모음에 가리지 않게 한다. */
+  scroll-padding: calc(var(--top-bar-height) + 16px) 0 24px;
+}
+
+@media (max-width: 816px) {
+  html {
+    --top-bar-height: 132px;
+  }
 }
 
 body {
@@ -11,7 +22,7 @@ body {
   line-height: 1.7;
 }
 
-/* 파일 줄과 도구 모음. 높이를 바꾸면 `createEditor.ts`와 `exampleDrag.ts`의 값도 함께 고친다. */
+/* 파일 줄과 도구 모음 */
 #top-bar {
   position: sticky;
   top: 0;
@@ -78,38 +89,67 @@ body {
 
 /* 버튼이 많아서, 오류 참조의 개수와 복사했다고 알리는 글이 잘리지 않게 여백을 줄인다. */
 #toolbar {
-  gap: 4px;
+  gap: 6px;
+  height: calc(var(--top-bar-height) - 48px);
+  padding-right: 16px;
 }
 
 #toolbar button {
-  padding: 0 6px;
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+/* 버튼의 묶음. 묶음 사이에 얇은 세로선을 둔다. */
+.toolbar-group {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.toolbar-group + .toolbar-group {
+  padding-left: 6px;
+  border-left: 1px solid #ccc;
+}
+
+/* 스크롤 막대까지 있으면 한 줄에 들어가지 않는 폭부터는 셋째 묶음부터 아래 줄에 둔다. */
+@media (max-width: 816px) {
+  #toolbar {
+    flex-wrap: wrap;
+    align-content: space-between;
+    row-gap: 0;
+  }
+
+  #toolbar > * {
+    height: 31px;
+  }
+
+  /* 줄을 나누는 자리 */
+  #toolbar::after {
+    content: '';
+    order: 1;
+    width: 100%;
+  }
+
+  #toolbar .toolbar-group:nth-child(n + 3),
+  #toolbar .copy-status,
+  #toolbar .broken-references {
+    order: 2;
+  }
+
+  #toolbar .toolbar-group:nth-child(3) {
+    padding-left: 0;
+    border-left: none;
+  }
 }
 
 @media (max-width: 740px) {
   #file-bar,
   #toolbar {
-    gap: 4px;
     padding: 8px 16px;
   }
-}
 
-/* 아주 좁은 창에서도 버튼이 창 밖으로 나가지 않게 한다. Chrome의 창은 500px까지 줄어든다. */
-@media (max-width: 720px) {
-  #toolbar {
-    gap: 2px;
-    padding: 8px;
-  }
-
-  #toolbar button {
-    padding: 0 4px;
-    font-size: 13px;
-  }
-}
-
-@media (max-width: 620px) {
-  #toolbar button {
-    padding: 0 2px;
-    font-size: 12px;
+  #file-bar {
+    gap: 4px;
   }
 }
 
@@ -136,7 +176,7 @@ body {
   overflow: hidden;
   color: #188038;
   font-size: 13px;
-  line-height: 32px;
+  line-height: 31px;
   white-space: nowrap;
 }
 
@@ -201,7 +241,7 @@ body {
 
 #editor .tiptap {
   box-sizing: border-box;
-  min-height: calc(100vh - 97px);
+  min-height: calc(100vh - var(--top-bar-height) - 1px);
   padding: 48px 56px;
   background: #fff;
   outline: none;
@@ -515,7 +555,7 @@ body {
 #bibliography-panel {
   --beside: calc(50% - 400px);
   position: fixed;
-  top: 108px;
+  top: calc(var(--top-bar-height) + 12px);
   right: max(12px, var(--beside) - 412px);
   bottom: 12px;
   z-index: 1;
@@ -794,7 +834,7 @@ body {
   }
 }
 
-/* 묻거나 알리는 창과 설정 창. 도움말 창은 설정 창의 모양을 함께 쓴다. */
+/* 묻거나 알리는 창과 설정 창. 도움말과 업데이트 창은 설정 창의 모양을 함께 쓴다. */
 .confirm-dialog,
 .settings-dialog {
   box-sizing: border-box;
@@ -1060,11 +1100,6 @@ body {
   font-size: inherit;
 }
 
-.reading-content h4 {
-  margin: 8px 0 2px;
-  font-size: 14px;
-}
-
 .reading-content dl,
 .reading-content ul {
   margin: 0;
@@ -1098,6 +1133,23 @@ body {
   width: fit-content;
   padding: 2px 0;
   cursor: pointer;
+}
+
+/* 업데이트 내역의 버전. 한 줄 전체를 눌러 펼치고 닫는다. */
+.update-history-dialog details {
+  margin: 0;
+  padding: 4px 0;
+  border-bottom: 1px solid #ddd;
+}
+
+.update-history-dialog summary {
+  width: auto;
+  padding: 4px 0;
+  font-weight: bold;
+}
+
+.update-history-dialog ul {
+  padding-bottom: 8px;
 }
 
 /* 도움말의 조사 목록처럼 짧은 글을 한 줄에 여러 개씩 늘어놓는다. */
