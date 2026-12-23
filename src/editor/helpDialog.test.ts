@@ -182,7 +182,7 @@ describe('도움말 창', () => {
     start()
     const listeners = new AbortController()
     const bar = document.createElement('div')
-    const file = createFileBar(bar, test.editor, new MemoryFiles(), listeners.signal)
+    const file = createFileBar(bar, test.editor, new MemoryFiles(), { signal: listeners.signal })
     await openHelp()
     close()
     expect(file.getState().isDirty).toBe(false)

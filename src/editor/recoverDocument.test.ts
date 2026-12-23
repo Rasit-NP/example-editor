@@ -44,7 +44,7 @@ function keep(text: string, fileName: string | null) {
 const start = () =>
   recoverDocument(
     test.editor,
-    createFileBar(bar, test.editor, files, listeners.signal),
+    createFileBar(bar, test.editor, files, { signal: listeners.signal }),
     memory.openTab().store,
     [bar, test.element],
   )

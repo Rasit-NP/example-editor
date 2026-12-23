@@ -14,7 +14,7 @@ beforeEach(() => {
   bar = document.createElement('div')
   document.body.append(bar)
   listeners = new AbortController()
-  createFileBar(bar, test.editor, files, listeners.signal)
+  createFileBar(bar, test.editor, files, { signal: listeners.signal })
 })
 
 afterEach(() => {

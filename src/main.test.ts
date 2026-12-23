@@ -36,7 +36,7 @@ afterAll(() => new Promise((resolve) => setTimeout(resolve, 50)))
 /** 페이지를 새로 연다. */
 async function openPage() {
   document.body.innerHTML =
-    '<header id="top-bar"><div id="file-bar"></div><div id="toolbar"></div></header><main id="editor"></main>'
+    '<header id="top-bar"><div id="file-bar"></div><div id="toolbar"></div></header><main id="editor"></main><aside id="bibliography-panel" hidden></aside>'
   store = memory.openTab().store
   // 주소가 달라야 같은 모듈을 다시 실행한다.
   const page = `./main.ts?page=${pageCount++}`

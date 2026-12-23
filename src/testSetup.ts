@@ -29,3 +29,6 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 }
+
+// jsdom은 스크롤을 계산하지 않아서 요소를 보이는 곳으로 옮기는 기능이 없다.
+Element.prototype.scrollIntoView ??= () => {}
