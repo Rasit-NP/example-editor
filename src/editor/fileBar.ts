@@ -4,20 +4,29 @@ import type { FileAccess } from '../storage/fileAccess'
 import { finishComposition } from './composition'
 import { openConfirmDialog, openNoticeDialog } from './confirmDialog'
 
+interface FileBarOptions {
+  /** 중단하면 창에서 받던 키와 경고를 그만둔다. */
+  signal?: AbortSignal
+  /** 다른 파일을 열기 전에, 문서 밖에서 쓰던 것을 버려도 되는지 묻는다. false면 열지 않는다. */
+  confirmOpen?: () => Promise<boolean>
+}
+
 /**
  * 파일을 열고 저장하는 버튼과 파일 이름, 저장 상태를 주어진 요소 안에 만든다.
  * 단축키를 받고, 저장하지 않은 변경이 있으면 창을 닫기 전에 브라우저가 경고하게 한다.
- * `signal`을 중단하면 창에서 받던 키와 경고를 그만둔다.
  */
 export function createFileBar(
   element: HTMLElement,
   editor: Editor,
   files: FileAccess,
-  signal?: AbortSignal,
+  { signal, confirmOpen }: FileBarOptions = {},
 ): DocumentFile {
   const documentFile = createDocumentFile(editor, files, createPrompts(editor))
   const run = (command: Command) => {
-    void finishComposition(editor.view).then(() => documentFile[command]())
+    void finishComposition(editor.view).then(async () => {
+      if (command === 'open' && confirmOpen && !(await confirmOpen())) return
+      await documentFile[command]()
+    })
   }
 
   const addButton = (label: string, title: string, command: Command) => {

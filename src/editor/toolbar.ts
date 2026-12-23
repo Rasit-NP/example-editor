@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core'
 import type { Command } from '@tiptap/pm/state'
 import type { NumberingSettings } from '../numbering/numbering'
+import type { BibliographyPanel } from './bibliographyPanel'
 import { finishComposition } from './composition'
 import { copyDocument } from './copyDocument'
 import { addSubExample, insertExample } from './exampleCommands'
@@ -18,16 +19,23 @@ interface ToolbarOptions {
   isLineNumbersShown?: boolean
   /** [줄 번호]를 눌러 켜고 끌 때마다 부른다. */
   onToggleLineNumbers?: (isShown: boolean) => void
+  /** [참고문헌]으로 열고 닫을 패널 */
+  bibliographyPanel?: BibliographyPanel
 }
 
 /** 복사했다고 알리는 글을 보여 주는 시간(ms) */
 const COPIED_MESSAGE_TIME = 5000
 
-/** 예문과 참조를 넣는 버튼, 설정, 줄 번호, 복사, 도움말 버튼, 오류 참조의 개수를 주어진 요소 안에 만들고 편집기에 연결한다. */
+/** 예문과 참조를 넣는 버튼, 설정, 줄 번호, 참고문헌, 복사, 도움말 버튼, 오류 참조의 개수를 주어진 요소 안에 만들고 편집기에 연결한다. */
 export function createToolbar(
   element: HTMLElement,
   editor: Editor,
-  { onChooseSettings, isLineNumbersShown = true, onToggleLineNumbers }: ToolbarOptions = {},
+  {
+    onChooseSettings,
+    isLineNumbersShown = true,
+    onToggleLineNumbers,
+    bibliographyPanel,
+  }: ToolbarOptions = {},
 ) {
   const addButton = (label: string, title: string, action: () => void) => {
     const button = document.createElement('button')
@@ -55,6 +63,14 @@ export function createToolbar(
   })
   const showPressed = () => lineNumbersButton.setAttribute('aria-pressed', `${isLineNumbersShown}`)
   showPressed()
+  const bibliographyButton = addButton('참고문헌', '오른쪽의 참고문헌 열고 닫기', () => {
+    void finishComposition(editor.view).then(() => bibliographyPanel?.toggle())
+  })
+  // 쓰던 문헌이 있으면 닫지 않을 수도 있으므로, 실제로 열리고 닫힌 다음에 바꾼다.
+  const showBibliographyPressed = (isShown: boolean) =>
+    bibliographyButton.setAttribute('aria-pressed', `${isShown}`)
+  showBibliographyPressed(bibliographyPanel?.isShown() ?? false)
+  bibliographyPanel?.onToggle(showBibliographyPressed)
   addButton('전체 복사', '한글에 붙여 넣을 수 있게 문서 전체를 복사', () => {
     void copyDocument(editor).then((isCopied) => {
       if (isCopied) showCopied()

@@ -1,0 +1,306 @@
+import type { Editor } from '@tiptap/core'
+import { redoNoScroll, undoNoScroll } from '@tiptap/pm/history'
+import { formatSource } from '../bibliography/format'
+import { sortSources } from '../bibliography/order'
+import { filterSources } from '../bibliography/search'
+import type { Source, SourceType } from '../bibliography/source'
+import {
+  getDocumentKey,
+  getSources,
+  isBibliographyOnly,
+  putSource,
+  removeSource,
+} from './bibliography'
+import { openConfirmDialog } from './confirmDialog'
+import { createSourceForm, renderRuns, type SourceForm } from './sourceForm'
+
+export interface BibliographyPanel {
+  isShown: () => boolean
+  /** 열거나 닫는다. 쓰던 문헌이 있으면 닫기 전에 묻는다. */
+  toggle: () => Promise<void>
+  /** 열리거나 닫힐 때마다 알린다. */
+  onToggle: (listener: (isShown: boolean) => void) => void
+  /** 다른 파일을 열기 전에, 쓰던 문헌을 버려도 되는지 묻는다. 쓰던 것이 없으면 묻지 않고 true다. */
+  confirmOpen: () => Promise<boolean>
+}
+
+const EMPTY_HINT = '아직 넣은 문헌이 없습니다. [추가]를 눌러 넣어 주세요.'
+const NO_MATCH_HINT = '맞는 문헌이 없습니다.'
+const LIST_HINT = '문헌을 누르면 고치거나 지울 수 있습니다.'
+const REMOVED_NOTICE = '문헌을 지웠습니다. Ctrl+Z를 누르면 되돌아옵니다.'
+
+/**
+ * 문서의 참고문헌을 보고 넣고 고치고 지우는 패널을 주어진 요소 안에 만든다 (SPEC F17).
+ * 문헌은 편집기의 문서에 있고, 패널은 문서가 바뀔 때마다 목록을 다시 보여 준다.
+ */
+export function createBibliographyPanel(
+  element: HTMLElement,
+  editor: Editor,
+  isInitiallyShown = false,
+): BibliographyPanel {
+  let isShown = isInitiallyShown
+  let documentKey = getDocumentKey(editor.state)
+  let sources = getSources(editor.state)
+  /** 지금 채우고 있는 칸. 없으면 목록을 보여 준다. */
+  let form: SourceForm | null = null
+  /** 고치고 있는 문헌의 id. 새로 넣는 중이면 null이다. */
+  let editingId: string | null = null
+  /** 같은 종류를 이어서 넣기 쉽게, 마지막에 넣은 종류를 처음에 골라 둔다. */
+  let lastType: SourceType = 'book'
+  /** 칸을 채우는 화면을 여는 동안 기억해 둘 목록의 스크롤 위치 */
+  let listScroll = 0
+  const toggleListeners = new Set<(isShown: boolean) => void>()
+  const windowListeners = new AbortController()
+
+  const title = document.createElement('h2')
+  const addButton = createButton('추가', '문헌을 새로 넣기')
+  addButton.className = 'primary'
+  const closeButton = createButton('닫기', '참고문헌 닫기')
+  const header = document.createElement('header')
+  header.append(title, addButton, closeButton)
+
+  const search = document.createElement('input')
+  search.type = 'text'
+  search.autocomplete = 'off'
+  search.spellcheck = false
+  search.placeholder = '저자, 연도, 제목으로 찾기'
+  search.setAttribute('aria-label', '참고문헌 찾기')
+  const list = document.createElement('ul')
+  list.setAttribute('aria-label', '참고문헌 목록')
+  const hint = document.createElement('p')
+  hint.setAttribute('role', 'status')
+  const listView = document.createElement('div')
+  listView.className = 'bibliography-list'
+  listView.append(search, list, hint)
+  element.append(header, listView)
+
+  const items = () => [...list.querySelectorAll('button')]
+  const findItem = (id: string) => items().find(({ dataset }) => dataset.id === id)
+
+  const renderList = (notice?: string) => {
+    const { scrollTop } = list
+    const focusedId = document.activeElement?.closest<HTMLElement>('[data-id]')?.dataset.id
+    const visible = filterSources(sortSources(sources), search.value)
+    list.replaceChildren(...visible.map(createItem))
+    list.hidden = visible.length === 0
+    list.scrollTop = scrollTop
+    if (focusedId) (findItem(focusedId) ?? addButton).focus({ preventScroll: true })
+    const status =
+      sources.length === 0 ? EMPTY_HINT : visible.length === 0 ? NO_MATCH_HINT : LIST_HINT
+    hint.textContent = notice ?? status
+  }
+
+  const createItem = (source: Source): HTMLElement => {
+    const item = document.createElement('li')
+    const button = createButton('', '고치거나 지우기')
+    button.dataset.id = source.id
+    button.append(...renderRuns(formatSource(source.type, source)))
+    button.addEventListener('click', () => openForm(source))
+    item.append(button)
+    return item
+  }
+
+  /** 목록과 칸을 채우는 화면 가운데 지금 볼 것만 보인다. */
+  const showView = () => {
+    title.textContent = !form ? '참고문헌' : editingId === null ? '문헌 추가' : '문헌 고치기'
+    listView.hidden = form !== null
+    addButton.hidden = form !== null
+  }
+
+  const openForm = (source: Source | null) => {
+    if (!form) listScroll = list.scrollTop
+    form?.dom.remove()
+    editingId = source?.id ?? null
+    form = createSourceForm({
+      source,
+      initialType: lastType,
+      onSave: save,
+      onRemove: remove,
+      onCancel: () => void cancelForm(),
+    })
+    element.append(form.dom)
+    showView()
+  }
+
+  const closeForm = () => {
+    if (!form) return
+    form.dom.remove()
+    form = null
+    editingId = null
+    showView()
+    renderList()
+    list.scrollTop = listScroll
+  }
+
+  const save = (source: Source) => {
+    const isNew = editingId === null
+    const isChanged = form?.isChanged() ?? false
+    closeForm()
+    if (isNew) lastType = source.type
+    if (isChanged) putSource(editor, source)
+    // 찾기로 좁혀 둔 목록에 없으면 어디에 들어갔는지 볼 수 없다.
+    if (!findItem(source.id)) {
+      search.value = ''
+      renderList()
+    }
+    const item = findItem(source.id)
+    item?.scrollIntoView({ block: 'nearest' })
+    if (isNew) {
+      item?.classList.add('added')
+      addButton.focus()
+    } else item?.focus()
+  }
+
+  const remove = () => {
+    const id = editingId
+    if (id === null) return
+    const index = items().findIndex(({ dataset }) => dataset.id === id)
+    closeForm()
+    removeSource(editor, id)
+    renderList(REMOVED_NOTICE)
+    // 입력 칸이 아닌 곳에 초점을 두어 바로 Ctrl+Z로 되돌릴 수 있게 한다.
+    const rest = items()
+    ;(rest[Math.max(index, 0)] ?? rest.at(-1) ?? addButton).focus()
+  }
+
+  /** 쓰던 문헌을 버려도 되는지 묻는다. 버리지 않으면 쓰던 칸으로 돌아간다. */
+  const confirmDiscard = (action: string): Promise<boolean> => {
+    if (!form?.isChanged()) return Promise.resolve(true)
+    return new Promise((resolve) => {
+      openConfirmDialog({
+        label: '쓰던 문헌',
+        message: `쓰던 문헌이 아직 목록에 들어가지 않았습니다. ${action} 쓰던 것은 사라집니다.`,
+        confirmLabel: '버리기',
+        onClose: (confirmed) => {
+          if (!confirmed) form?.focus()
+          resolve(confirmed)
+        },
+      })
+    })
+  }
+
+  const cancelForm = async () => {
+    const id = editingId
+    if (!(await confirmDiscard('그만두면'))) return
+    closeForm()
+    ;((id !== null && findItem(id)) || addButton).focus()
+  }
+
+  const setShown = (next: boolean) => {
+    isShown = next
+    element.hidden = !next
+    for (const listener of toggleListeners) listener(next)
+  }
+
+  const toggle = async () => {
+    if (isShown) {
+      if (!(await confirmDiscard('닫으면'))) return
+      closeForm()
+      setShown(false)
+      editor.view.focus()
+    } else {
+      setShown(true)
+      ;(sources.length > 0 ? search : addButton).focus()
+    }
+  }
+
+  /** 문서의 문헌이 바뀌었으면 목록을 다시 보여 준다. */
+  const update = () => {
+    const nextKey = getDocumentKey(editor.state)
+    const nextSources = getSources(editor.state)
+    const isReplaced = nextKey !== documentKey
+    if (!isReplaced && nextSources === sources) return
+    documentKey = nextKey
+    sources = nextSources
+    if (isReplaced) {
+      search.value = ''
+      closeForm()
+    } else if (editingId !== null && form && !form.isChanged()) {
+      // 칸을 열어 둔 채 본문에서 실행 취소했다. 고친 것이 없으면 되돌아온 내용을 보여 준다.
+      const source = sources.find(({ id }) => id === editingId)
+      if (source) openForm(source)
+      else closeForm()
+    }
+    renderList()
+  }
+
+  addButton.addEventListener('click', () => {
+    openForm(null)
+    form?.focus()
+  })
+  list.addEventListener('click', () => form?.focus())
+  closeButton.addEventListener('click', () => void toggle())
+  search.addEventListener('input', () => renderList())
+
+  element.addEventListener('keydown', (event) => {
+    if (isUndoOrRedo(event)) {
+      event.preventDefault()
+      // 칸 안에서 누른 것은 본문에 영향을 주지 않는다.
+      if (form || event.target === search) return
+      const command = event.code === 'KeyZ' && !event.shiftKey ? undoNoScroll : redoNoScroll
+      const { view } = editor
+      command(view.state, (tr) => {
+        view.dispatch(isBibliographyOnly(tr) ? tr : tr.scrollIntoView())
+      })
+      return
+    }
+    // 한글을 조합하는 중의 키는 입력기의 것이다.
+    if (event.isComposing || event.keyCode === 229) return
+    // 화면을 바꾼 Enter를 계속 누르고 있어도 새 화면의 버튼이 눌리지 않게 한다.
+    if (event.repeat && event.key === 'Enter') event.preventDefault()
+    else if (event.key === 'Escape' && form) {
+      event.preventDefault()
+      void cancelForm()
+    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !form) moveFocus(event)
+  })
+  // Chrome은 초점이 칸에 있어도 실행 취소로 본문의 글을 되돌린다. 오른쪽 단추 메뉴로 할 때도 막는다.
+  element.addEventListener('beforeinput', (event) => {
+    if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
+      event.preventDefault()
+    }
+  })
+
+  /** 찾기 칸과 목록의 문헌 사이를 ↑, ↓로 옮겨 다닌다. */
+  const moveFocus = (event: KeyboardEvent) => {
+    const all = items()
+    const index = all.findIndex((item) => item === event.target)
+    if (index < 0 && event.target !== search) return
+    const next = index + (event.key === 'ArrowDown' ? 1 : -1)
+    if (next >= all.length) return
+    event.preventDefault()
+    ;(all[next] ?? search).focus()
+  }
+
+  window.addEventListener(
+    'beforeunload',
+    (event) => {
+      if (form?.isChanged()) event.preventDefault()
+    },
+    { signal: windowListeners.signal },
+  )
+  editor.on('transaction', update)
+  editor.on('destroy', () => windowListeners.abort())
+  element.hidden = !isShown
+  showView()
+  renderList()
+
+  return {
+    isShown: () => isShown,
+    toggle,
+    onToggle: (listener) => toggleListeners.add(listener),
+    confirmOpen: () => confirmDiscard('다른 파일을 열면'),
+  }
+}
+
+/** 한글 입력 상태에서는 `key`가 달라지므로 자판의 위치로 본다. */
+function isUndoOrRedo({ code, ctrlKey, altKey, metaKey }: KeyboardEvent): boolean {
+  return ctrlKey && !altKey && !metaKey && (code === 'KeyZ' || code === 'KeyY')
+}
+
+function createButton(label: string, title: string): HTMLButtonElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.textContent = label
+  button.title = title
+  return button
+}

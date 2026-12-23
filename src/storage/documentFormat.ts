@@ -9,8 +9,9 @@ const FORMAT = 'example-editor'
  * 예전 프로그램이 읽을 수 없게 형식을 바꿀 때마다 올리고, `parseDocument`에서 이전 버전도 읽게 한다.
  * - 1: 참조가 하나만 가리킨다 (`targetId`).
  * - 2: 참조가 여럿을 가리킨다 (`targetIds`). 묶음·범위 참조 (D-68).
+ * - 3: 문서에 참고문헌을 함께 담는다 (`attrs.bibliography`). 참고문헌 관리 (D-82).
  */
-const VERSION = 2
+const VERSION = 3
 
 export interface StoredDocument {
   /** 문서 내용의 JSON. 편집기가 읽을 수 있는 내용인지는 `readDocument`에서 본다. */
@@ -41,11 +42,27 @@ export function parseDocument(text: string | null): StoredDocument {
       '더 새로운 예문 편집기에서 저장한 파일입니다. 이 페이지를 새로 고친 다음 다시 열어 주세요.',
     )
   }
-  if (version !== 1 && version !== VERSION) throw new DocumentFormatError('파일이 망가졌습니다.')
+  if (version !== 1 && version !== 2 && version !== VERSION) {
+    throw new DocumentFormatError('파일이 망가졌습니다.')
+  }
   return {
-    document: version === 1 ? upgradeReferences(document) : document,
+    document: upgradeDocument(document, version),
     settings: parseNumberingSettings(settings),
   }
+}
+
+/** 이전 버전의 문서 내용을 지금의 모양으로 바꾼다. */
+function upgradeDocument(document: unknown, version: number): unknown {
+  if (version === 1) return addBibliography(upgradeReferences(document))
+  return version === 2 ? addBibliography(document) : document
+}
+
+/** 참고문헌이 없던 문서에 빈 목록을 더한다. 문서의 속성이 이미 있으면 읽을 수 없는 내용이므로 그대로 둔다. */
+function addBibliography(document: unknown): unknown {
+  if (typeof document !== 'object' || document === null || Object.hasOwn(document, 'attrs')) {
+    return document
+  }
+  return { ...document, attrs: { bibliography: [] } }
 }
 
 /**

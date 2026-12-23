@@ -44,6 +44,7 @@ describe('createEditor', () => {
 
     expect(editor.getJSON()).toEqual({
       type: 'doc',
+      attrs: { bibliography: [] },
       content: [
         {
           type: 'paragraph',

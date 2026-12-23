@@ -28,7 +28,7 @@ interface NumberingState {
 
 const numberingKey = new PluginKey<NumberingState>('exampleNumbering')
 
-/** 문서나 표기 설정이 바뀔 때마다 번호와 기호를 다시 계산해 플러그인 상태에 둔다. */
+/** 글이나 표기 설정이 바뀔 때마다 번호와 기호를 다시 계산해 플러그인 상태에 둔다. */
 export const ExampleNumbering = Extension.create<NumberingOptions>({
   name: 'exampleNumbering',
 
@@ -41,9 +41,10 @@ export const ExampleNumbering = Extension.create<NumberingOptions>({
         key: numberingKey,
         state: {
           init: (_config, state) => numberDocument(state.doc, initialSettings),
-          apply: (tr, previous) => {
+          apply: (tr, previous, oldState) => {
             const settings: Readonly<NumberingSettings> | undefined = tr.getMeta(numberingKey)
-            return settings || tr.docChanged
+            // 참고문헌만 바뀌면 문서는 달라져도 글은 그대로다.
+            return settings || tr.doc.content !== oldState.doc.content
               ? numberDocument(tr.doc, settings ?? previous.settings)
               : previous
           },

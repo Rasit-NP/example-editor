@@ -3,6 +3,7 @@ import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
 import { EditorState } from '@tiptap/pm/state'
 import type { NumberingSettings } from '../numbering/numbering'
 import { isSameSettings } from '../numbering/settings'
+import { renewSourceIds } from './bibliography'
 import { renewMissingIds } from './exampleIds'
 import { getNumberingSettings, setNumberingSettings } from './exampleNumbering'
 
@@ -22,19 +23,21 @@ export function isSameContent(a: DocumentContent, b: DocumentContent): boolean {
 
 /**
  * 파일에서 읽은 JSON을 문서로 바꾼다. 편집기가 그대로 담지 못하는 것이 하나라도 있으면 null이다.
- * 없거나 겹친 id는 새로 발급하고 그 개수를 `renewedIds`로 알린다. 글은 바뀌지 않는다.
+ * 없거나 겹친 id는 새로 발급하고 그 개수를 예문과 하위 예문은 `renewedIds`로, 문헌은 `renewedSourceIds`로
+ * 알린다. 글과 문헌의 내용은 바뀌지 않는다.
  */
 export function readDocument(
   schema: Schema,
   json: unknown,
-): { doc: ProseMirrorNode; renewedIds: number } | null {
+): { doc: ProseMirrorNode; renewedIds: number; renewedSourceIds: number } | null {
   try {
     const doc = schema.nodeFromJSON(json)
     doc.check()
     // 모르는 속성은 오류 없이 버려진다. 다시 JSON으로 바꾸어 빠진 것이 없는지 본다.
     if (doc.type !== schema.topNodeType || !isSameJson(doc.toJSON(), json)) return null
     const renewed = renewMissingIds(doc)
-    return { doc: renewed.doc, renewedIds: renewed.count }
+    const { doc: renewedDoc, count } = renewSourceIds(renewed.doc)
+    return { doc: renewedDoc, renewedIds: renewed.count, renewedSourceIds: count }
   } catch {
     return null
   }
