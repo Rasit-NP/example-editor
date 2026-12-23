@@ -4,7 +4,6 @@
 
 **바로 쓰기: https://rasit-np.github.io/example-editor/**
 
-[![최신 릴리스](https://img.shields.io/github/v/release/Rasit-NP/example-editor?label=%EC%B5%9C%EC%8B%A0%20%EB%A6%B4%EB%A6%AC%EC%8A%A4)](https://github.com/Rasit-NP/example-editor/releases/latest)
 [![CI](https://github.com/Rasit-NP/example-editor/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Rasit-NP/example-editor/actions/workflows/ci.yml)
 [![라이선스: MIT](https://img.shields.io/badge/%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-MIT-blue)](LICENSE)
 
@@ -194,7 +193,7 @@ Node.js 22에서 저장소 맨 위 폴더를 기준으로 실행합니다.
 
 - 브랜치: `main`은 확인이 끝난 버전, `develop`은 개발 중인 내용을 모으는 기본 브랜치입니다. 작업은 `develop`에서 만든 `<종류>/<이슈 번호>-<영어 설명>` 브랜치(예: `feat/5-example-numbering`)에서 하고, PR로 `develop`에 스쿼시 병합합니다.
 - 커밋 메시지와 PR 제목: `<종류>: <한국어 설명>` 형식입니다. 종류는 `feat`, `fix`, `refactor`, `test`, `docs`, `chore`입니다.
-- 버전: `vMAJOR.MINOR.PATCH` 형식의 Git 태그와 GitHub 릴리스로 표시합니다. 고침은 PATCH, 새 기능은 MINOR, 쓰는 방법이 바뀌면 MAJOR를 올립니다. 에디터가 바뀌지 않은 병합에는 버전을 붙이지 않습니다.
+- 버전: `MAJOR.MINOR.PATCH` 형식의 번호로 표시하고, 버전마다 바뀐 것은 [`src/editor/updateNotes.md`](src/editor/updateNotes.md)에 적습니다. 고침은 PATCH, 새 기능은 MINOR, 쓰는 방법이 바뀌면 MAJOR를 올립니다. 에디터가 바뀌지 않은 병합에는 버전을 붙이지 않습니다.
 
 자세한 절차와 규칙은 [`AGENTS.md`](AGENTS.md)에 있습니다.
 
