@@ -19,6 +19,7 @@ import { ExampleSelecting } from './exampleSelecting'
 import { JosaAdjust } from './josaAdjust'
 import { Reference } from './reference'
 import { ReferencePicker } from './referencePicker'
+import { getTopBarHeight } from './topBar'
 
 /** 주어진 요소 안에 빈 문서와 주어진 표기 설정으로 시작하는 편집기를 만든다. */
 export function createEditor(
@@ -57,9 +58,24 @@ export function createEditor(
     enablePasteRules: false,
     editorProps: {
       attributes: { 'aria-label': '본문' },
-      // 화면 위에 붙어 있는 파일 줄과 도구 모음(합쳐서 96px)이 커서를 가리지 않게 여유를 두고 넘긴다.
-      scrollThreshold: { top: 104, right: 0, bottom: 0, left: 0 },
-      scrollMargin: { top: 112, right: 5, bottom: 24, left: 5 },
+      // 화면 위에 붙어 있는 파일 줄과 도구 모음이 커서를 가리지 않게 여유를 두고 넘긴다.
+      // 창의 폭에 따라 도구 모음의 높이가 달라지므로, 편집기가 값을 읽을 때마다 잰다.
+      scrollThreshold: {
+        get top() {
+          return getTopBarHeight() + 8
+        },
+        right: 0,
+        bottom: 0,
+        left: 0,
+      },
+      scrollMargin: {
+        get top() {
+          return getTopBarHeight() + 16
+        },
+        right: 5,
+        bottom: 24,
+        left: 5,
+      },
     },
   })
 }

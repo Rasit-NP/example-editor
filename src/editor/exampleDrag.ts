@@ -4,11 +4,12 @@ import type { EditorView } from '@tiptap/pm/view'
 import { isExample } from './exampleCommands'
 import { canMoveNode, moveNode } from './exampleMove'
 import { ExampleSelection } from './exampleSelection'
+import { getTopBarHeight } from './topBar'
 
 /** 누른 자리에서 이만큼(px) 움직여야 끌기로 본다. */
 const DRAG_DISTANCE = 4
-/** 화면의 위아래 끝에서 이 거리(px) 안으로 끌면 화면이 넘어간다. 위쪽은 파일 줄과 도구 모음(96px)을 포함한다. */
-const SCROLL_EDGE = { top: 136, bottom: 40 }
+/** 파일 줄과 도구 모음의 아래나 화면의 맨 아래에서 이 거리(px) 안으로 끌면 화면이 넘어간다. */
+const SCROLL_EDGE = 40
 /** 화면을 넘기는 가장 빠른 속도(px/초) */
 const MAX_SCROLL_SPEED = 900
 
@@ -188,10 +189,11 @@ function swallowClick() {
 
 /** 화면의 위아래 끝에 가까울수록 빠르게 넘긴다. */
 function scrollSpeed(y: number): number {
-  const above = SCROLL_EDGE.top - y
-  const below = y - (window.innerHeight - SCROLL_EDGE.bottom)
-  if (above > 0) return -MAX_SCROLL_SPEED * Math.min(above / SCROLL_EDGE.top, 1)
-  if (below > 0) return MAX_SCROLL_SPEED * Math.min(below / SCROLL_EDGE.bottom, 1)
+  const topEdge = getTopBarHeight() + SCROLL_EDGE
+  const above = topEdge - y
+  const below = y - (window.innerHeight - SCROLL_EDGE)
+  if (above > 0) return -MAX_SCROLL_SPEED * Math.min(above / topEdge, 1)
+  if (below > 0) return MAX_SCROLL_SPEED * Math.min(below / SCROLL_EDGE, 1)
   return 0
 }
 
