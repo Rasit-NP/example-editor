@@ -1,19 +1,9 @@
+import { isCtrlK, revealRow, showAnchoredPopup, type Anchor } from './anchoredPopup'
 import { filterTargets, formatNumbers, parseNumbers, type ReferenceTarget } from './referenceTargets'
 
-/** 목록과 커서 줄 사이의 거리(px) */
-const ANCHOR_GAP = 4
-/** 목록과 화면 끝 사이에 남기는 거리(px) */
-const SCREEN_MARGIN = 8
 const MAX_HEIGHT = 360
 /** 한 줄에 넣을 글의 최대 길이. 화면에 보이는 것보다 넉넉하다. */
 const MAX_TEXT_LENGTH = 100
-
-/** 커서의 화면 위치 */
-export interface Anchor {
-  left: number
-  top: number
-  bottom: number
-}
 
 interface PopupOptions {
   targets: readonly ReferenceTarget[]
@@ -80,7 +70,6 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
   /** 목록에 보이는 항목을 정한 검색어. 여러 개를 골랐다가 하나로 돌아오면 검색 칸에 되돌린다. */
   let baseQuery = ''
   const rows = new Map<ReferenceTarget, HTMLElement>()
-  const listeners = new AbortController()
 
   const setInput = (text: string) => {
     input.value = text
@@ -196,12 +185,7 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
 
   const revealActive = (align: 'center' | 'nearest') => {
     const row = active && rows.get(active)
-    if (!row) return
-    const above = row.offsetTop
-    const below = above + row.offsetHeight - list.clientHeight
-    if (align === 'center') list.scrollTop = (above + below) / 2
-    else if (list.scrollTop > above) list.scrollTop = above
-    else if (list.scrollTop < below) list.scrollTop = below
+    if (row) revealRow(list, row, align)
   }
 
   /** ↑, ↓: 하나를 골라 옮긴다. 여러 개를 골랐으면 옮긴 하나만 남긴다. */
@@ -226,23 +210,6 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
     while (visible[index] && visible[index]!.kind !== kind) index += step
     const next = visible[index]
     if (next) extendTo(next)
-  }
-
-  const place = () => {
-    const anchor = options.getAnchor()
-    const { clientWidth: width, clientHeight: height } = document.documentElement
-    // 화면을 넘겨서 커서가 보이지 않게 되어도 목록은 화면 안에 남긴다.
-    const top = clamp(anchor.top, 0, height)
-    const bottom = clamp(anchor.bottom, 0, height)
-    const roomAbove = top - ANCHOR_GAP - SCREEN_MARGIN
-    const roomBelow = height - bottom - ANCHOR_GAP - SCREEN_MARGIN
-    const above = roomBelow < MAX_HEIGHT && roomAbove > roomBelow
-
-    dom.style.maxHeight = `${Math.min(above ? roomAbove : roomBelow, MAX_HEIGHT)}px`
-    dom.style.top = above ? 'auto' : `${bottom + ANCHOR_GAP}px`
-    dom.style.bottom = above ? `${height - top + ANCHOR_GAP}px` : 'auto'
-    const rightmost = width - SCREEN_MARGIN - dom.offsetWidth
-    dom.style.left = `${Math.max(Math.min(anchor.left, rightmost), SCREEN_MARGIN)}px`
   }
 
   const setTargets = (newTargets: readonly ReferenceTarget[]) => {
@@ -300,18 +267,11 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
     else options.onChoose([target.id])
   })
 
-  const listenOutside = <Type extends keyof WindowEventMap>(type: Type, handle: () => void) => {
-    const handleOutside = (event: WindowEventMap[Type]) => {
-      if (!(event.target instanceof Node && dom.contains(event.target))) handle()
-    }
-    window.addEventListener(type, handleOutside, { capture: true, signal: listeners.signal })
-  }
-  listenOutside('mousedown', () => options.onCancel(input.value, 'outside'))
-  listenOutside('scroll', place)
-  listenOutside('resize', place)
-
-  document.body.append(dom)
-  place()
+  const popup = showAnchoredPopup(dom, {
+    maxHeight: MAX_HEIGHT,
+    getAnchor: options.getAnchor,
+    onPressOutside: () => options.onCancel(input.value, 'outside'),
+  })
   setTargets(options.targets)
   const isFilled = options.initialIds ? pickIds(options.initialIds) : false
 
@@ -322,17 +282,13 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
       if (isFilled) input.select()
     },
     setTargets,
-    destroy: () => {
-      listeners.abort()
-      dom.remove()
-    },
+    destroy: popup.destroy,
   }
 }
 
-/** Ctrl+K인지 본다. 한글 입력 상태나 조합 중에는 `key`가 달라지므로 자판의 위치도 본다. */
+/** 참조 목록을 여는 Ctrl+K인지 본다. */
 export function isReferenceShortcut(event: KeyboardEvent): boolean {
-  const isK = event.code === 'KeyK' || event.key.toLowerCase() === 'k'
-  return isK && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey
+  return isCtrlK(event, false)
 }
 
 function createRow(target: ReferenceTarget, index: number): HTMLElement {
@@ -354,8 +310,4 @@ function createRow(target: ReferenceTarget, index: number): HTMLElement {
   // 목록을 좁히거나 넘겨서 예문이 보이지 않아도 어느 예문의 것인지 알 수 있게 한다.
   if (target.kind === 'subExample') addPart('reference-option-full', target.referenceText)
   return row
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max)
 }
