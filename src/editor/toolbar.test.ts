@@ -29,6 +29,29 @@ describe('createToolbar', () => {
     return found
   }
 
+  it('버튼을 기능별로 네 묶음으로 나누고, 복사했다는 글과 오류 개수는 묶음 밖의 끝에 둔다', () => {
+    open('문단|')
+    const groups = [...toolbar.querySelectorAll('[role="group"]')]
+    expect(
+      groups.map((group) => [...group.children].map(({ textContent }) => textContent)),
+    ).toEqual([
+      ['예문', '하위 예문', '참조'],
+      ['참고문헌', '줄 번호'],
+      ['설정', '전체 복사'],
+      ['도움말', '업데이트 내역'],
+    ])
+    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
+      '예문과 참조 넣기',
+      '참고문헌과 줄 번호 보기',
+      '설정과 복사',
+      '도움말과 업데이트 내역',
+    ])
+    const [status, broken, ...rest] = [...toolbar.children].slice(groups.length)
+    expect(status!.getAttribute('role')).toBe('status')
+    expect(broken!.textContent).toBe('오류 0개')
+    expect(rest).toEqual([])
+  })
+
   it('[예문]은 커서 아래에 빈 예문을 넣고 커서를 그 안에 둔다', () => {
     open('문|단', '다음')
     button('예문').click()

@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { UPDATE_NOTES } from './editor/updateNotes'
 import { serializeDocument } from './storage/documentFormat'
 import { DEFAULT_DOCUMENT_SETTINGS } from './storage/documentSettings'
 import { MemoryRecovery } from './storage/memoryRecovery'
@@ -70,6 +71,12 @@ function rememberHelpOnly() {
   localStorage.setItem('example-editor:help-shown', 'true')
 }
 
+function toolbarButton(label: string): HTMLButtonElement {
+  return [...document.querySelectorAll<HTMLButtonElement>('#toolbar button')].find(
+    ({ textContent }) => textContent === label,
+  )!
+}
+
 function answer(label: string) {
   ;[...dialog()!.querySelectorAll('button')]
     .find(({ textContent }) => textContent === label)!
@@ -89,12 +96,28 @@ it('도움말을 본 기록만 있으면 업데이트 알림이 한 번 나오�
   rememberHelpOnly()
   await openPage()
   expect(isUpdate()).toBe(true)
-  expect(dialog()!.textContent).toContain('1.1.0 버전')
   expect(dialogCount()).toBe(1)
   answer('닫기')
   expect(document.activeElement).toBe(document.querySelector('.tiptap'))
   await openPage()
   expect(dialog()).toBeNull()
+})
+
+it('1.1.0까지만 본 PC에서는 최신 버전만 한 번 나오고, 지난 것은 [업데이트 내역]에서 본다', async () => {
+  rememberHelpOnly()
+  localStorage.setItem('example-editor:update-seen', '1.1.0')
+  await openPage()
+  expect(isUpdate()).toBe(true)
+  const shown = [...dialog()!.querySelectorAll('h3')].map(({ textContent }) => textContent)
+  expect(shown).toEqual([`${UPDATE_NOTES[0]!.version} 버전`])
+  answer('닫기')
+  await openPage()
+  expect(dialog()).toBeNull()
+
+  toolbarButton('업데이트 내역').click()
+  await vi.waitFor(() => expect(dialog()).not.toBeNull())
+  expect(dialog()!.querySelectorAll('details')).toHaveLength(UPDATE_NOTES.length)
+  answer('닫기')
 })
 
 it('업데이트 알림은 복구를 묻고 더 남았다고 알린 다음에 나온다', async () => {
@@ -161,7 +184,7 @@ it.each(['getItem', 'setItem'] as const)(
 
 it('줄 번호는 처음에 켜져 있고, 끄면 다시 열어도 꺼져 있다', async () => {
   const layer = () => document.querySelector('.line-numbers')
-  const button = () => document.querySelector<HTMLButtonElement>('#toolbar [aria-pressed]')!
+  const button = () => toolbarButton('줄 번호')
   rememberHelpOnly()
   await openPage()
   answer('닫기')
