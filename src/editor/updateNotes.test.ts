@@ -12,6 +12,14 @@ describe('알림 파일', () => {
     }
   })
 
+  it('1.4.0에 패널, 인용, 전체 복사, 설정이 있다', () => {
+    const note = UPDATE_NOTES.find(({ version }) => version === '1.4.0')!
+    const text = note.items.join(' ')
+    for (const part of ['[참고문헌]', 'Ctrl+Shift+K', '[전체 복사]', '[설정]']) {
+      expect(text).toContain(part)
+    }
+  })
+
   it('1.3.0에 줄 번호가 있다', () => {
     const note = UPDATE_NOTES.find(({ version }) => version === '1.3.0')!
     expect(note.items.join()).toContain('줄 번호')
