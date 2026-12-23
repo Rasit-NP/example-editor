@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { getCitableSources } from '../editor/citationDisplay'
 import {
   getNumbering,
   getNumberingSettings,
@@ -17,7 +18,12 @@ function open(...lines: string[]) {
 /** 문서 전체를 바꾼다. */
 function convert() {
   const { state } = test.editor
-  return toHangulText(state.doc.children, getNumbering(state), getNumberingSettings(state))
+  return toHangulText(
+    state.doc.children,
+    getNumbering(state),
+    getNumberingSettings(state),
+    getCitableSources(state),
+  )
 }
 
 /** HTML을 화면에 그렸을 때의 문단. 빈 문단은 줄바꿈 하나로 높이를 지킨다. */

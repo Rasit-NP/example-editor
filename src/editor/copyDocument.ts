@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core'
+import { getBrokenCitations, getCitableSources } from './citationDisplay'
 import { writeClipboard } from './clipboard'
 import { finishComposition } from './composition'
 import { openConfirmDialog, openNoticeDialog } from './confirmDialog'
@@ -6,18 +7,27 @@ import { getBrokenReferences, getNumbering, getNumberingSettings } from './examp
 
 /**
  * 문서 전체를 한글에 붙일 글로 복사한다. 복사했으면 true다.
- * 오류 참조가 있으면 먼저 묻고, 복사하지 못하면 창을 띄워 알린다. 문서와 선택은 바꾸지 않는다.
+ * 오류 참조나 인용이 있으면 먼저 묻고, 복사하지 못하면 창을 띄워 알린다. 문서와 선택은 바꾸지 않는다.
  */
 export async function copyDocument(editor: Editor): Promise<boolean> {
   const { view } = editor
   await finishComposition(view)
 
-  const { length } = getBrokenReferences(view.state)
-  if (length > 0 && !(await confirmBroken(editor, length))) return false
+  const references = getBrokenReferences(view.state).length
+  const citations = getBrokenCitations(view.state).length
+  if (references + citations > 0 && !(await confirmBroken(editor, references, citations))) {
+    return false
+  }
 
   const { state } = view
   const isCopied = copyWith((data) =>
-    writeClipboard(data, state.doc.children, getNumbering(state), getNumberingSettings(state)),
+    writeClipboard(
+      data,
+      state.doc.children,
+      getNumbering(state),
+      getNumberingSettings(state),
+      getCitableSources(state),
+    ),
   )
   if (!isCopied) {
     openNoticeDialog('복사 안내', '복사하지 못했습니다. [전체 복사]를 다시 눌러 주세요.', () =>
@@ -27,11 +37,17 @@ export async function copyDocument(editor: Editor): Promise<boolean> {
   return isCopied
 }
 
-function confirmBroken({ view }: Editor, count: number): Promise<boolean> {
+function confirmBroken(
+  { view }: Editor,
+  references: number,
+  citations: number,
+): Promise<boolean> {
+  const name = citations === 0 ? '오류 참조' : references === 0 ? '오류 인용' : '오류 참조와 인용'
+  const particle = citations === 0 ? '가' : '이'
   return new Promise((resolve) => {
     openConfirmDialog({
-      label: '오류 참조',
-      message: `오류 참조가 ${count}개 있습니다. 그대로 복사하면 그 자리에 (??)가 들어갑니다.`,
+      label: name,
+      message: `${name}${particle} ${references + citations}개 있습니다. 그대로 복사하면 그 자리에 (??)가 들어갑니다.`,
       confirmLabel: '그대로 복사',
       onClose: (confirmed) => {
         view.focus()

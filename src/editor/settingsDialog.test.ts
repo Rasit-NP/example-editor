@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_NUMBERING_SETTINGS } from '../numbering/numbering'
 import { getNumberingSettings } from './exampleNumbering'
-import { createReference } from './reference'
 import { TestEditor } from './testEditor'
 import { createToolbar } from './toolbar'
 
@@ -75,7 +74,7 @@ describe('설정 창', () => {
     pick('하위 예문 기호 체계', '자음 (ㄱ, ㄴ, ㄷ)')
     expect(test.lines()).toEqual(['본|문 [(1)] [(1ㄴ)] [(??)]', '(1) 예문', 'ㄱ. 하나', 'ㄴ. 둘'])
     expect(options('하위 예문 참조')).toEqual(['(1ㄱ)', '(1)ㄱ', '(1-ㄱ)', '직접 입력'])
-    expect(toolbar.lastElementChild?.textContent).toBe('오류 참조 1개')
+    expect(toolbar.lastElementChild?.textContent).toBe('오류 1개')
   })
 
   it('보기에서 형식을 고르면 바로 바뀌고 고른 설정을 알린다', () => {
@@ -159,7 +158,7 @@ describe('묶음·범위 참조의 설정', () => {
   function insertPair() {
     const [, first, second] = test.ids()
     const { state, view } = test.editor
-    view.dispatch(state.tr.insert(1, createReference(state.schema, [first!, second!], [])))
+    view.dispatch(state.tr.insert(1, state.schema.nodes.reference!.create({ targetIds: [first!, second!] })))
   }
 
   it('보기에 지금의 설정으로 어떻게 보이는지 보여 준다', () => {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { putSource } from './bibliography'
 import { createLineNumbers, type LineNumbers } from './lineNumbers'
 import { TestEditor } from './testEditor'
 
@@ -81,6 +82,24 @@ describe('줄 번호', () => {
     test.undo()
     await nextFrame()
     expect(numbers()).toHaveLength(3)
+  })
+
+  it('문헌을 고쳐 인용의 글이 길어지면 다시 센다', async () => {
+    await open('|', '다음')
+    const put = (name: string) => {
+      const authors = [{ name, given: '' }]
+      putSource(test.editor, { id: 'a', type: 'book', authors, year: '2010', title: '가' })
+    }
+    put('김')
+    test.cite('a')
+    await nextFrame()
+    expect(numbers()).toEqual(['1:10', '2:30'])
+    put('국립국어원 어문연구과')
+    await nextFrame()
+    expect(numbers()).toEqual(['1:10', '2:30', '3:50'])
+    test.undo()
+    await nextFrame()
+    expect(numbers()).toHaveLength(2)
   })
 
   it('커서만 옮기면 다시 세지 않는다', async () => {

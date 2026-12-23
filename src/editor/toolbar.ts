@@ -6,9 +6,8 @@ import { finishComposition } from './composition'
 import { copyDocument } from './copyDocument'
 import { addSubExample, insertExample } from './exampleCommands'
 import { runCommand } from './exampleKeymap'
-import { getBrokenReferences } from './exampleNumbering'
 import { openHelpDialog } from './helpDialog'
-import { selectNextBrokenReference } from './reference'
+import { getBrokenPositions, selectNextBroken } from './reference'
 import { openReferencePicker } from './referencePicker'
 import { openSettingsDialog } from './settingsDialog'
 
@@ -26,7 +25,7 @@ interface ToolbarOptions {
 /** 복사했다고 알리는 글을 보여 주는 시간(ms) */
 const COPIED_MESSAGE_TIME = 5000
 
-/** 예문과 참조를 넣는 버튼, 설정, 줄 번호, 참고문헌, 복사, 도움말 버튼, 오류 참조의 개수를 주어진 요소 안에 만들고 편집기에 연결한다. */
+/** 예문과 참조를 넣는 버튼, 설정, 줄 번호, 참고문헌, 복사, 도움말 버튼, 오류 참조와 인용의 개수를 주어진 요소 안에 만들고 편집기에 연결한다. */
 export function createToolbar(
   element: HTMLElement,
   editor: Editor,
@@ -83,7 +82,7 @@ export function createToolbar(
   status.className = 'copy-status'
   status.setAttribute('role', 'status')
   element.append(status)
-  const brokenButton = addButton('', '다음 오류 참조로 이동', run(selectNextBrokenReference))
+  const brokenButton = addButton('', '다음 오류 참조나 인용으로 이동', run(selectNextBroken))
   brokenButton.className = 'broken-references'
 
   let hideTimer: ReturnType<typeof setTimeout> | undefined
@@ -98,8 +97,8 @@ export function createToolbar(
 
   const update = () => {
     subExampleButton.disabled = !addSubExample(editor.state)
-    const { length } = getBrokenReferences(editor.state)
-    const label = `오류 참조 ${length}개`
+    const { length } = getBrokenPositions(editor.state)
+    const label = `오류 ${length}개`
     if (brokenButton.textContent !== label) brokenButton.textContent = label
     brokenButton.disabled = length === 0
   }
