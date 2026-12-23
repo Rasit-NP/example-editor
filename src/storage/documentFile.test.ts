@@ -11,6 +11,7 @@ import { TestEditor } from '../editor/testEditor'
 import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
 import { createDocumentFile, type DocumentFile } from './documentFile'
 import { serializeDocument } from './documentFormat'
+import { DEFAULT_DOCUMENT_SETTINGS } from './documentSettings'
 import { MemoryFiles } from './memoryFiles'
 
 const LINES = [
@@ -22,6 +23,7 @@ const LINES = [
   '',
 ]
 const custom: NumberingSettings = { ...DEFAULT_NUMBERING_SETTINGS, labelScheme: 'roman' }
+const customSettings = { ...DEFAULT_DOCUMENT_SETTINGS, numbering: custom }
 
 /** 문헌이 없는 문서의 속성 */
 const attrs = { bibliography: [] }
@@ -489,7 +491,7 @@ describe('열기', () => {
       ] as [string, object][]
     ).map(([name, document]): [string, string, string] => [
       name,
-      serializeDocument(document, custom),
+      serializeDocument(document, customSettings),
       '읽을 수 없는 내용',
     ]),
   ]
@@ -519,7 +521,7 @@ describe('열기', () => {
       attrs,
       content: [paragraph(reference), example('a', '하나'), example('a', '둘'), example(null, '셋')],
     }
-    files.contents.set('겹친 파일.yemun', serializeDocument(document, custom))
+    files.contents.set('겹친 파일.yemun', serializeDocument(document, customSettings))
     const { test, file } = start()
     await openFile(file, '겹친 파일.yemun')
     expect(textOf(test)).toEqual(['[(1)]', '(1) 하나', '(2) 둘', '(3) 셋'])
@@ -565,7 +567,7 @@ describe('조사 자동 맞춤', () => {
         },
       ],
     }
-    return serializeDocument(document, custom)
+    return serializeDocument(document, customSettings)
   }
 
   it('파일을 열 때 틀린 조사를 고치고, 알리지 않고 저장하지 않은 변경으로 표시한다', async () => {

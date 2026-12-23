@@ -1,13 +1,15 @@
 import type { Editor } from '@tiptap/core'
 import { redoNoScroll, undoNoScroll } from '@tiptap/pm/history'
-import { formatSource } from '../bibliography/format'
+import { formatListedSource, isListedUncited } from '../bibliography/citation'
 import { sortSources } from '../bibliography/order'
 import { filterSources } from '../bibliography/search'
+import { getTemplate } from '../bibliography/settings'
 import type { Source, SourceType } from '../bibliography/source'
 import {
   getDocumentKey,
   getSources,
   isBibliographyOnly,
+  markListed,
   putSource,
   removeSource,
 } from './bibliography'
@@ -32,6 +34,8 @@ export interface BibliographyPanel {
 const EMPTY_HINT = '아직 넣은 문헌이 없습니다. [추가]를 눌러 넣어 주세요.'
 const NO_MATCH_HINT = '맞는 문헌이 없습니다.'
 const LIST_HINT = '문헌을 누르면 고치거나 지울 수 있습니다. [인용]을 누르면 본문에 넣습니다.'
+const UNLISTED_HINT =
+  '흐린 문헌은 인용하지 않아서 [전체 복사]의 참고문헌 목록에 들어가지 않습니다. 각주에서만 인용한 문헌은 [목록에 넣기]를 켜 주세요.'
 const REMOVED_NOTICE = '문헌을 지웠습니다. Ctrl+Z를 누르면 되돌아옵니다.'
 
 /**
@@ -82,18 +86,34 @@ export function createBibliographyPanel(
 
   const items = () => [...list.querySelectorAll<HTMLButtonElement>('button[data-id]')]
   const findItem = (id: string) => items().find(({ dataset }) => dataset.id === id)
+  const findMark = (id: string) =>
+    [...list.querySelectorAll<HTMLInputElement>('input[data-id]')].find(
+      ({ dataset }) => dataset.id === id,
+    )
 
   const renderList = (notice?: string) => {
     const { scrollTop } = list
-    const focusedId = document.activeElement?.closest<HTMLElement>('[data-id]')?.dataset.id
+    const { activeElement } = document
+    const focusedId = activeElement?.closest<HTMLElement>('[data-id]')?.dataset.id
+    const isMarkFocused = list.contains(activeElement) && activeElement instanceof HTMLInputElement
     const visible = filterSources(sortSources(sources), search.value, citable.yearLabels)
     const citedIds = getCitedIds(editor.state)
     list.replaceChildren(...visible.map((source) => createItem(source, citedIds.has(source.id))))
     list.hidden = visible.length === 0
     list.scrollTop = scrollTop
-    if (focusedId) (findItem(focusedId) ?? addButton).focus({ preventScroll: true })
+    if (focusedId) {
+      const mark = isMarkFocused ? findMark(focusedId) : undefined
+      ;(mark ?? findItem(focusedId) ?? addButton).focus({ preventScroll: true })
+    }
+    const hasUnlisted = list.querySelector('.unlisted') !== null
     const status =
-      sources.length === 0 ? EMPTY_HINT : visible.length === 0 ? NO_MATCH_HINT : LIST_HINT
+      sources.length === 0
+        ? EMPTY_HINT
+        : visible.length === 0
+          ? NO_MATCH_HINT
+          : hasUnlisted
+            ? `${LIST_HINT}\n${UNLISTED_HINT}`
+            : LIST_HINT
     hint.textContent = notice ?? status
   }
 
@@ -101,8 +121,7 @@ export function createBibliographyPanel(
     const item = document.createElement('li')
     const button = createButton('', '고치거나 지우기')
     button.dataset.id = source.id
-    const yearLabel = citable.yearLabels.get(source.id)
-    button.append(...renderRuns(formatSource(source.type, source, yearLabel)))
+    button.append(...renderRuns(formatListedSource(citable, source)))
     button.addEventListener('click', () => {
       openForm(source)
       form?.focus()
@@ -113,13 +132,26 @@ export function createBibliographyPanel(
     })
     const side = document.createElement('div')
     side.append(cite)
-    if (!isCited) {
-      const mark = document.createElement('small')
-      mark.textContent = '인용 안 함'
-      side.append(mark)
-    }
     item.append(button, side)
+    // 인용한 문헌과 사전·말뭉치·웹 자료는 늘 목록에 들어가므로 고를 것이 없다.
+    if (!isCited && source.type !== 'database') {
+      item.classList.toggle('unlisted', !isListedUncited(source))
+      item.append(createMark(source))
+    }
     return item
+  }
+
+  /** 인용하지 않은 문헌을 참고문헌 목록에 넣을지 켜고 끄는 칸 */
+  const createMark = ({ id, alwaysListed }: Source): HTMLElement => {
+    const label = document.createElement('label')
+    label.title = '본문에 인용하지 않아도 [전체 복사]의 참고문헌 목록에 넣기'
+    const mark = document.createElement('input')
+    mark.type = 'checkbox'
+    mark.dataset.id = id
+    mark.checked = alwaysListed === true
+    mark.addEventListener('change', () => markListed(editor, id, mark.checked))
+    label.append(mark, '목록에 넣기')
+    return label
   }
 
   /** 목록과 칸을 채우는 화면 가운데 지금 볼 것만 보인다. */
@@ -136,6 +168,7 @@ export function createBibliographyPanel(
     form = createSourceForm({
       source,
       initialType: lastType,
+      getTemplate: (type) => getTemplate(citable.settings, type),
       onSave: save,
       onRemove: remove,
       onCancel: () => void cancelForm(),
@@ -159,7 +192,11 @@ export function createBibliographyPanel(
     const isChanged = form?.isChanged() ?? false
     closeForm()
     if (isNew) lastType = source.type
-    if (isChanged) putSource(editor, source)
+    if (isChanged) {
+      // 목록에 넣기로 한 표시는 칸에 없다. 쓰는 동안 실행 취소로 바뀌었을 수 있어서 지금 것을 쓴다.
+      const alwaysListed = sources.find(({ id }) => id === source.id)?.alwaysListed
+      putSource(editor, alwaysListed ? { ...source, alwaysListed } : source)
+    }
     // 찾기로 좁혀 둔 목록에 없으면 어디에 들어갔는지 볼 수 없다.
     if (!findItem(source.id)) {
       search.value = ''
@@ -244,7 +281,7 @@ export function createBibliographyPanel(
     }
   }
 
-  /** 문서의 문헌이나, 인용한 문헌이 바뀌었으면 목록을 다시 보여 준다. */
+  /** 문서의 문헌, 인용한 문헌, 설정이 바뀌었으면 목록을 다시 보여 준다. */
   const update = () => {
     const nextKey = getDocumentKey(editor.state)
     const nextSources = getSources(editor.state)
@@ -264,6 +301,7 @@ export function createBibliographyPanel(
       if (source) openForm(source)
       else closeForm()
     }
+    form?.refreshPreview()
     renderList()
   }
 

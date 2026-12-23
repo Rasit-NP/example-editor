@@ -52,6 +52,8 @@ export interface Source extends SourceValues {
   /** 바뀌지 않는 고유 id */
   id: string
   type: SourceType
+  /** 본문에 인용하지 않아도 참고문헌 목록에 넣기로 표시했는지. 표시하지 않았으면 없다. */
+  alwaysListed?: true
 }
 
 interface SourceTypeInfo {
@@ -114,11 +116,38 @@ export const SOURCE_TYPES: Readonly<Record<SourceType, SourceTypeInfo>> = {
   },
 }
 
+const FIELD_NAMES: Readonly<Record<SourceField, string>> = {
+  authors: '저자',
+  year: '연도',
+  title: '제목',
+  journal: '학술지',
+  volume: '권과 호',
+  society: '학회',
+  pages: '쪽',
+  degree: '학위',
+  university: '대학교',
+  editors: '엮은이',
+  bookTitle: '책 제목',
+  translator: '옮긴이',
+  place: '출판지',
+  publisher: '출판사',
+  url: '주소',
+  accessed: '검색일',
+}
+
 /** 학위논문의 학위 */
 export const DEGREES = ['doctor', 'master'] as const
 
 export function isPeopleField(field: SourceField): field is PeopleField {
   return field === 'authors' || field === 'editors'
+}
+
+/** 화면에 보이는 칸의 이름. 종류에 따라 다른 칸이 있다. */
+export function getFieldName(type: SourceType, field: SourceField): string {
+  if (field === 'authors' && type === 'database') return '저자(기관)'
+  const isInBook = type === 'chapter' || type === 'foreignChapter'
+  if (field === 'title' && isInBook) return '글 제목'
+  return FIELD_NAMES[field]
 }
 
 /** 비워 둘 수 없는 칸인지 본다. 사전·말뭉치·웹 자료는 연도가 없을 수 있다. */
@@ -171,9 +200,10 @@ export function isSourceList(value: unknown): value is readonly Source[] {
 
 function isSource(value: unknown): value is Source {
   if (typeof value !== 'object' || value === null) return false
-  const { id, type, ...values } = value as Record<string, unknown>
+  const { id, type, alwaysListed, ...values } = value as Record<string, unknown>
   if (typeof id !== 'string' || typeof type !== 'string') return false
   if (!Object.hasOwn(SOURCE_TYPES, type)) return false
+  if (alwaysListed !== undefined && alwaysListed !== true) return false
   const { fields, isForeign } = SOURCE_TYPES[type as SourceType]
   const isValid = Object.entries(values).every(([key, content]) => {
     const field = fields.find((name) => name === key)

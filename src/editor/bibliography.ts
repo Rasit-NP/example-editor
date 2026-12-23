@@ -74,6 +74,14 @@ export function putSource(editor: Editor, source: Source) {
   )
 }
 
+/** 인용하지 않은 문헌을 참고문헌 목록에 넣기로 표시하거나 표시를 없앤다. */
+export function markListed(editor: Editor, id: string, isListed: boolean) {
+  const source = getSources(editor.state).find((one) => one.id === id)
+  if (!source) return
+  const { alwaysListed: _previous, ...rest } = source
+  putSource(editor, isListed ? { ...rest, alwaysListed: true } : rest)
+}
+
 export function removeSource(editor: Editor, id: string) {
   setSources(
     editor,

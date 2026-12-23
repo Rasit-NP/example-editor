@@ -1,8 +1,11 @@
 import { undoDepth } from '@tiptap/pm/history'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_BIBLIOGRAPHY_SETTINGS } from '../bibliography/settings'
+import type { Source } from '../bibliography/source'
 import { createDocumentFile } from '../storage/documentFile'
 import { MemoryFiles } from '../storage/memoryFiles'
-import { putSource } from './bibliography'
+import { markListed, putSource } from './bibliography'
+import { setBibliographySettings } from './citationDisplay'
 import { TestClipboard, TestEditor } from './testEditor'
 import { createToolbar } from './toolbar'
 
@@ -142,8 +145,144 @@ describe('[전체 복사]', () => {
     await copyAll()
     expect(test.dialog()).toBeNull()
     expect(copied?.getData('text/plain')).toBe(
-      '김철수(2010b: 35)\r\n\t(1)\t하나(김철수 2010a, 2010b)',
+      [
+        '김철수(2010b: 35)',
+        '\t(1)\t하나(김철수 2010a, 2010b)',
+        '',
+        '참고문헌',
+        '김철수(2010a), 『가』.',
+        '김철수(2010b), 『나』.',
+      ].join('\r\n'),
     )
+  })
+
+  describe('참고문헌 목록', () => {
+    const korean = (...names: string[]) => names.map((name) => ({ name, given: '' }))
+    /** 정한 모양을 확인하는 네 문헌. 목록의 순서와 다르게 넣는다. */
+    const samples: Source[] = [
+      {
+        id: 'language',
+        type: 'foreignArticle',
+        authors: [
+          { name: 'Coleman', given: 'Linda' },
+          { name: 'Kay', given: 'Paul' },
+        ],
+        year: '1981',
+        title: 'Prototype semantics',
+        journal: 'Language',
+        volume: '57:1',
+        pages: '26-44',
+      },
+      {
+        id: 'book',
+        type: 'foreignBook',
+        authors: [{ name: 'Claridge', given: 'Claudia' }],
+        year: '2011',
+        title: 'Hyperbole in English',
+        place: 'Cambridge',
+        publisher: 'Cambridge University Press',
+      },
+      {
+        id: 'thesis',
+        type: 'thesis',
+        authors: korean('이영희'),
+        year: '2015',
+        title: '조사 연구',
+        degree: 'doctor',
+        university: '한국대학교',
+      },
+      {
+        id: 'article',
+        type: 'article',
+        authors: korean('김철수', '박민수'),
+        year: '2010',
+        title: '사동문 연구',
+        journal: '국어학',
+        volume: '81',
+        society: '국어학회',
+        pages: '145-189',
+      },
+    ]
+    const book = (id: string, more = {}): Source => ({
+      id,
+      type: 'book',
+      authors: korean('최지우'),
+      year: '2020',
+      title: id,
+      ...more,
+    })
+    /** 복사한 글에서 본문을 뺀 줄 */
+    const copiedList = () => copied!.getData('text/plain').split('\r\n').slice(1)
+
+    it('인용한 문헌을 패널과 같은 순서와 모양으로 담고, 외국 문헌의 제목은 기울인다', async () => {
+      open('글|')
+      for (const source of samples) putSource(test.editor, source)
+      test.cite(['language', 'book', 'thesis', 'article'], 'parenthetical')
+      await copyAll()
+      expect(copiedList()).toEqual([
+        '',
+        '참고문헌',
+        '김철수·박민수(2010), 「사동문 연구」, 『국어학』 81, 국어학회, 145-189.',
+        '이영희(2015), 『조사 연구』, 한국대학교 박사학위논문.',
+        'Claridge, Claudia. (2011), Hyperbole in English, Cambridge: Cambridge University Press.',
+        'Coleman, Linda and Paul Kay. (1981), Prototype semantics. Language 57:1, 26-44.',
+      ])
+      const html = copied!.getData('text/html')
+      expect(html.match(/<i>.*?<\/i>/g)).toEqual([
+        '<i>Hyperbole in English</i>',
+        '<i>Language</i>',
+      ])
+      expect(html).toContain('>참고문헌</p>')
+    })
+
+    it('인용하지 않은 책은 표시했을 때만, 사전은 그대로 담는다', async () => {
+      open('글|')
+      putSource(test.editor, book('책'))
+      await copyAll()
+      expect(copiedList()).toEqual([])
+      expect(copied!.getData('text/html')).not.toContain('참고문헌')
+
+      putSource(test.editor, book('사전', { type: 'database', authors: korean('국립국어원') }))
+      await copyAll()
+      expect(copiedList()).toEqual(['', '참고문헌', '국립국어원(2020), 『사전』.'])
+
+      markListed(test.editor, '책', true)
+      await copyAll()
+      expect(copiedList().slice(2)).toEqual(['국립국어원(2020), 『사전』.', '최지우(2020), 『책』.'])
+    })
+
+    it('모두 선택해 복사하거나 잘라낼 때는 담지 않고, 이 편집기에 붙이면 글만 되살아난다', async () => {
+      open('글|')
+      putSource(test.editor, book('책', { alwaysListed: true }))
+      await copyAll()
+      const all = copied!
+      expect(all.getData('text/plain')).toContain('참고문헌')
+
+      test.editor.commands.selectAll()
+      expect(test.copy().getData('text/plain')).toBe('글')
+      test.editor.commands.setTextSelection(2)
+      test.paste(all)
+      expect(test.lines().join('')).not.toContain('참고문헌')
+    })
+
+    it('설정에서 바꾼 모양으로 담는다', async () => {
+      open('글|')
+      for (const id of ['가', '나']) putSource(test.editor, book(id))
+      test.cite(['가', '나'], 'parenthetical')
+      setBibliographySettings(test.editor, {
+        citation: { ...DEFAULT_BIBLIOGRAPHY_SETTINGS.citation, authorYearJoiner: ', ' },
+        sourceTemplates: { book: '{저자}. {연도}. <{제목}>.' },
+      })
+      await copyAll()
+      expect(copied!.getData('text/plain').split('\r\n')).toEqual([
+        '글(최지우, 2020a, 2020b)',
+        '',
+        '참고문헌',
+        '최지우. 2020a. <가>.',
+        '최지우. 2020b. <나>.',
+      ])
+      expect(copied!.getData('text/html')).toContain('&lt;가&gt;')
+    })
   })
 
   it.each([

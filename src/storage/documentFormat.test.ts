@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
 import { parseDocument, serializeDocument, upgradeReferences } from './documentFormat'
+import { DEFAULT_DOCUMENT_SETTINGS, type DocumentSettings } from './documentSettings'
 
-const settings: NumberingSettings = { ...DEFAULT_NUMBERING_SETTINGS, labelScheme: 'roman' }
+const numbering: NumberingSettings = { ...DEFAULT_NUMBERING_SETTINGS, labelScheme: 'roman' }
+const settings: DocumentSettings = { ...DEFAULT_DOCUMENT_SETTINGS, numbering }
 const document = { type: 'doc', attrs: { bibliography: [] }, content: [{ type: 'paragraph' }] }
 
 /** 제대로 된 파일에서 일부만 바꾼 글 */
@@ -13,8 +15,26 @@ function fileWith(change: object): string {
 describe('문서 파일의 형식', () => {
   it('문서 내용과 설정, 형식 버전을 담고 그대로 읽는다', () => {
     const text = serializeDocument(document, settings)
-    expect(JSON.parse(text)).toEqual({ format: 'example-editor', version: 3, settings, document })
+    expect(JSON.parse(text)).toEqual({
+      format: 'example-editor',
+      version: 3,
+      settings: { ...numbering, ...DEFAULT_DOCUMENT_SETTINGS.bibliography },
+      document,
+    })
     expect(parseDocument(text)).toEqual({ document, settings })
+  })
+
+  it('인용과 목록의 설정도 그대로 읽는다', () => {
+    const bibliography = {
+      citation: { ...DEFAULT_DOCUMENT_SETTINGS.bibliography.citation, sourceJoiner: '; ' },
+      sourceTemplates: { book: '{저자}. {제목}.' },
+    }
+    const text = serializeDocument(document, { numbering, bibliography })
+    expect(parseDocument(text).settings).toEqual({ numbering, bibliography })
+  })
+
+  it('인용과 목록의 설정이 없던 1.3.0의 파일은 그 항목만 기본값으로 읽는다', () => {
+    expect(parseDocument(fileWith({ settings: numbering }))).toEqual({ document, settings })
   })
 
   it('짝이 없는 유니코드 조각도 잃지 않는다', () => {
@@ -37,7 +57,7 @@ describe('문서 파일의 형식', () => {
   })
 
   it('설정만 읽을 수 없으면 문서는 읽고 설정은 null이다', () => {
-    const text = fileWith({ settings: { ...settings, labelScheme: 'unknown' } })
+    const text = fileWith({ settings: { ...numbering, labelScheme: 'unknown' } })
     expect(parseDocument(text)).toEqual({ document, settings: null })
   })
 })
@@ -102,10 +122,13 @@ describe('버전 1 파일', () => {
       ],
     })
     expect(settings).toEqual({
-      ...versionOne.settings,
-      rangeSymbol: '~',
-      listSeparator: ', ',
-      pairStyle: 'list',
+      ...DEFAULT_DOCUMENT_SETTINGS,
+      numbering: {
+        ...versionOne.settings,
+        rangeSymbol: '~',
+        listSeparator: ', ',
+        pairStyle: 'list',
+      },
     })
   })
 

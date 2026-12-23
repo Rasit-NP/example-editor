@@ -7,13 +7,13 @@ import {
   type DocumentContent,
 } from '../editor/documentContent'
 import { adjustJosa } from '../editor/josaAdjust'
-import { DEFAULT_NUMBERING_SETTINGS } from '../numbering/numbering'
 import {
   DocumentFormatError,
   FILE_EXTENSION,
   parseDocument,
   serializeDocument,
 } from './documentFormat'
+import { DEFAULT_DOCUMENT_SETTINGS } from './documentSettings'
 import { FileError, type FileAccess, type FileErrorReason, type FileRef } from './fileAccess'
 
 /** 사용자에게 묻거나 알리는 방법 */
@@ -150,7 +150,7 @@ export function createDocumentFile(
         )
       }
       if (!hasSettings) {
-        repairs.push('번호와 참조의 표기 설정을 읽을 수 없어서 기본 설정으로 열었습니다.')
+        repairs.push('번호, 참조, 인용의 표기 설정을 읽을 수 없어서 기본 설정으로 열었습니다.')
       }
       if (isRepaired) await prompts.notify([`'${name}' 파일을 열었습니다.`, ...repairs].join('\n'))
     } catch (error) {
@@ -265,8 +265,8 @@ function readContent(
   const { document, settings } = parseDocument(text)
   const read = readDocument(editor.schema, document)
   if (!read) throw new DocumentFormatError('파일에 읽을 수 없는 내용이 있습니다.')
-  const usedSettings = settings ?? DEFAULT_NUMBERING_SETTINGS
-  const doc = adjustJosa(read.doc, usedSettings)
+  const usedSettings = settings ?? DEFAULT_DOCUMENT_SETTINGS
+  const doc = adjustJosa(read.doc, usedSettings.numbering)
   return {
     content: { doc, settings: usedSettings },
     renewedIds: read.renewedIds,

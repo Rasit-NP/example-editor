@@ -22,7 +22,7 @@ const picker = createInlinePicker({
   createPopup: ({ view, place, editing, getAnchor, choose, cancel }) =>
     createCitationPopup({
       sources: getSources(view.state),
-      yearLabels: getCitableSources(view.state).yearLabels,
+      citable: getCitableSources(view.state),
       initial: editing ? (editing.attrs as CitationAttrs) : null,
       getAnchor,
       describe: (attrs) =>

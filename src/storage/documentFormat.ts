@@ -1,5 +1,4 @@
-import type { NumberingSettings } from '../numbering/numbering'
-import { parseNumberingSettings } from '../numbering/settings'
+import { parseStoredSettings, toStoredSettings, type DocumentSettings } from './documentSettings'
 
 /** 문서 파일의 확장자 */
 export const FILE_EXTENSION = '.yemun'
@@ -17,15 +16,16 @@ export interface StoredDocument {
   /** 문서 내용의 JSON. 편집기가 읽을 수 있는 내용인지는 `readDocument`에서 본다. */
   document: unknown
   /** 파일에 적힌 표기 설정. 읽을 수 없으면 null이다. */
-  settings: Readonly<NumberingSettings> | null
+  settings: Readonly<DocumentSettings> | null
 }
 
 /** 문서 파일로 읽을 수 없는 까닭. `message`는 사용자에게 그대로 보여 준다. */
 export class DocumentFormatError extends Error {}
 
 /** 문서 파일에 쓸 글을 만든다. 번호와 참조의 글자는 문서 내용에 없으므로 담기지 않는다. */
-export function serializeDocument(document: object, settings: Readonly<NumberingSettings>): string {
-  return JSON.stringify({ format: FORMAT, version: VERSION, settings, document })
+export function serializeDocument(document: object, settings: Readonly<DocumentSettings>): string {
+  const stored = toStoredSettings(settings)
+  return JSON.stringify({ format: FORMAT, version: VERSION, settings: stored, document })
 }
 
 /** 문서 파일의 글을 읽는다. 글로 읽을 수 없는 파일이면 `text`가 null이다. */
@@ -47,7 +47,7 @@ export function parseDocument(text: string | null): StoredDocument {
   }
   return {
     document: upgradeDocument(document, version),
-    settings: parseNumberingSettings(settings),
+    settings: parseStoredSettings(settings),
   }
 }
 

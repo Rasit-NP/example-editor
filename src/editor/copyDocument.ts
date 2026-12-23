@@ -6,7 +6,7 @@ import { openConfirmDialog, openNoticeDialog } from './confirmDialog'
 import { getBrokenReferences, getNumbering, getNumberingSettings } from './exampleNumbering'
 
 /**
- * 문서 전체를 한글에 붙일 글로 복사한다. 복사했으면 true다.
+ * 문서 전체와 참고문헌 목록을 한글에 붙일 글로 복사한다. 복사했으면 true다.
  * 오류 참조나 인용이 있으면 먼저 묻고, 복사하지 못하면 창을 띄워 알린다. 문서와 선택은 바꾸지 않는다.
  */
 export async function copyDocument(editor: Editor): Promise<boolean> {
@@ -27,6 +27,7 @@ export async function copyDocument(editor: Editor): Promise<boolean> {
       getNumbering(state),
       getNumberingSettings(state),
       getCitableSources(state),
+      true,
     ),
   )
   if (!isCopied) {

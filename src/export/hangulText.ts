@@ -1,5 +1,10 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import { resolveCitation, type CitableSources } from '../bibliography/citation'
+import {
+  formatListedSource,
+  resolveCitation,
+  type CitableSources,
+} from '../bibliography/citation'
+import { toPlainText, type TextRun } from '../bibliography/format'
 import { resolveReference, type Numbering, type ReferenceSettings } from '../numbering/numbering'
 
 /** 번호, 기호, 참조, 인용이 글자로 확정된 글. 두 형식의 글자와 줄은 같다. */
@@ -13,6 +18,9 @@ const LINE_END = '\r\n'
 
 /** 본문에서 하위 예문까지 들여 쓰는 탭. 예문과 하위 예문 안에서 바꾼 줄도 이 자리에서 시작한다. */
 const SUB_EXAMPLE_INDENT = '\t\t'
+
+/** 참고문헌 목록 위에 쓰는 제목 */
+const BIBLIOGRAPHY_TITLE = '참고문헌'
 
 /** 한글에 들어갈 한 줄 */
 interface Line {
@@ -42,6 +50,24 @@ export function toHangulText(
     text: lines.map((line) => writeText(line, getText)).join(LINE_END),
     html: lines.map((line) => writeHtml(line, getText)).join(''),
   }
+}
+
+/**
+ * 글의 끝에 빈 줄 하나, 제목, 참고문헌 목록을 문헌마다 한 문단씩 더한다. 순서와 모양은 패널과 같다.
+ * 목록에 들어갈 문헌이 없으면 제목도 더하지 않는다.
+ */
+export function appendBibliography({ text, html }: HangulText, citable: CitableSources): HangulText {
+  if (citable.listed.length === 0) return { text, html }
+  const title: TextRun[] = [{ text: BIBLIOGRAPHY_TITLE, italic: false }]
+  const lines = [[], title, ...citable.listed.map((source) => formatListedSource(citable, source))]
+  return {
+    text: [text, ...lines.map(toPlainText)].join(LINE_END),
+    html: html + lines.map((runs) => writeParagraph(runs.map(writeRun).join(''))).join(''),
+  }
+}
+
+function writeRun({ text, italic }: TextRun): string {
+  return italic ? `<i>${escapeHtml(text)}</i>` : escapeHtml(text)
 }
 
 /** 줄을 나누고 탭, 번호, 기호를 놓는다. 한글에서 쓸 형식을 바꾸려면 여기를 고친다. */
@@ -107,8 +133,11 @@ function writeHtml({ prefix, content }: Line, getText: GetText): string {
     if (node.marks.some(({ type }) => type.name === 'bold')) html = `<b>${html}</b>`
     return html
   })
-  const html = escapeHtml(prefix) + inline.join('')
-  // HTML은 탭과 이어진 공백을 하나로 합치고 빈 문단을 없애므로, 그대로 남게 한다.
+  return writeParagraph(escapeHtml(prefix) + inline.join(''))
+}
+
+/** HTML은 탭과 이어진 공백을 하나로 합치고 빈 문단을 없애므로, 그대로 남게 한다. */
+function writeParagraph(html: string): string {
   return `<p style="white-space: pre-wrap">${html || '<br>'}</p>`
 }
 

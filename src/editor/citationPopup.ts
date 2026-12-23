@@ -1,5 +1,8 @@
-import type { CitationStyle } from '../bibliography/citation'
-import { formatSource } from '../bibliography/format'
+import {
+  formatListedSource,
+  type CitableSources,
+  type CitationStyle,
+} from '../bibliography/citation'
 import { sortSources } from '../bibliography/order'
 import { filterSources } from '../bibliography/search'
 import type { Source } from '../bibliography/source'
@@ -18,8 +21,8 @@ const STYLE_NAMES: Readonly<Record<CitationStyle, string>> = {
 interface PopupOptions {
   /** 문서의 모든 문헌 */
   sources: readonly Source[]
-  /** 저자와 연도가 같은 문헌을 구별하는 글자. 패널의 목록과 같게 보여 준다. */
-  yearLabels: ReadonlyMap<string, string>
+  /** 문헌을 패널의 목록과 같은 모양으로 보여 주는 데 쓴다. */
+  citable: CitableSources
   /** 고치려고 열었으면 그 인용의 지금 값. 고른 채로 연다. */
   initial: CitationAttrs | null
   getAnchor: () => Anchor
@@ -37,7 +40,7 @@ export interface CitationPopup {
 
 /** 검색 칸과 문헌 목록, 고른 문헌의 쪽수, 인용의 모양을 고르는 창을 커서 옆에 띄운다. */
 export function createCitationPopup(options: PopupOptions): CitationPopup {
-  const { yearLabels, initial } = options
+  const { citable, initial } = options
   const sources = sortSources(options.sources)
 
   const dom = document.createElement('div')
@@ -109,7 +112,7 @@ export function createCitationPopup(options: PopupOptions): CitationPopup {
   const pickedRows = new Map<Source, HTMLElement>()
 
   const rows = new Map(
-    sources.map((source, index) => [source, createRow(source, index, yearLabels)]),
+    sources.map((source, index) => [source, createRow(source, index, citable)]),
   )
   list.append(...rows.values())
 
@@ -166,7 +169,7 @@ export function createCitationPopup(options: PopupOptions): CitationPopup {
     if (known) return known
     const row = document.createElement('div')
     const name = document.createElement('span')
-    name.append(...renderSource(source, yearLabels))
+    name.append(...renderSource(source, citable))
     const field = createInput('쪽 (예: 35-37)')
     field.setAttribute('aria-label', `${name.textContent} 쪽수`)
     field.value = pages.get(source.id) ?? ''
@@ -186,7 +189,7 @@ export function createCitationPopup(options: PopupOptions): CitationPopup {
   }
 
   const applyQuery = () => {
-    visible = filterSources(sources, query, yearLabels)
+    visible = filterSources(sources, query, citable.yearLabels)
     const shown = new Set(visible)
     for (const [source, row] of rows) row.hidden = !shown.has(source)
     active = visible[0]
@@ -346,7 +349,7 @@ export function isCitationShortcut(event: KeyboardEvent): boolean {
 function createRow(
   source: Source,
   index: number,
-  yearLabels: ReadonlyMap<string, string>,
+  citable: CitableSources,
 ): HTMLElement {
   const row = document.createElement('li')
   row.id = `citation-option-${index}`
@@ -355,14 +358,14 @@ function createRow(
   row.setAttribute('aria-selected', 'false')
   const text = document.createElement('span')
   text.className = 'reference-option-text'
-  text.append(...renderSource(source, yearLabels))
+  text.append(...renderSource(source, citable))
   row.append(text)
   return row
 }
 
 /** 참고문헌 목록에 보이는 모양 그대로 보여 준다. */
-function renderSource(source: Source, yearLabels: ReadonlyMap<string, string>) {
-  return renderRuns(formatSource(source.type, source, yearLabels.get(source.id)))
+function renderSource(source: Source, citable: CitableSources) {
+  return renderRuns(formatListedSource(citable, source))
 }
 
 function createInput(placeholder: string): HTMLInputElement {

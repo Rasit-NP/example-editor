@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { serializeDocument } from '../storage/documentFormat'
+import { DEFAULT_DOCUMENT_SETTINGS } from '../storage/documentSettings'
 import { MemoryFiles } from '../storage/memoryFiles'
 import { MemoryRecovery } from '../storage/memoryRecovery'
-import { DEFAULT_NUMBERING_SETTINGS } from '../numbering/numbering'
 import { createFileBar } from './fileBar'
 import { recoverDocument } from './recoverDocument'
 import { TestEditor } from './testEditor'
@@ -34,7 +34,7 @@ function keep(text: string, fileName: string | null) {
   memory.copies.set(text, {
     text: serializeDocument(
       { type: 'doc', attrs: { bibliography: [] }, content },
-      DEFAULT_NUMBERING_SETTINGS,
+      DEFAULT_DOCUMENT_SETTINGS,
     ),
     file: fileName && { ref: { name: fileName }, text: '', savedAt },
     keptAt: new Date(2020, 0, 2, 15, 4),

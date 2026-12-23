@@ -624,7 +624,7 @@ body {
   min-height: 0;
 }
 
-#bibliography-panel .bibliography-list input {
+#bibliography-panel .bibliography-list > input {
   flex: none;
   width: auto;
   margin: 12px 12px 8px;
@@ -641,14 +641,14 @@ body {
 }
 
 #bibliography-panel li {
-  display: flex;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: 1fr 54px;
+  gap: 0 4px;
   align-items: flex-start;
 }
 
 /* 논문의 참고문헌처럼 둘째 줄부터 들여 쓴다. */
 #bibliography-panel li button[data-id] {
-  flex: 1;
   min-width: 0;
   padding: 4px 8px 4px 24px;
   border-color: transparent;
@@ -662,13 +662,17 @@ body {
   border-color: #1a73e8;
 }
 
-/* 문헌 오른쪽의 [인용]과, 아직 인용하지 않았다는 표시 */
+/* 참고문헌 목록에 들어가지 않는 문헌 */
+#bibliography-panel li.unlisted button[data-id] {
+  color: #757575;
+}
+
+/* 문헌 오른쪽의 [인용] */
 #bibliography-panel li div {
   display: flex;
   flex: none;
   flex-direction: column;
   align-items: center;
-  width: 54px;
   padding: 4px 0;
 }
 
@@ -677,9 +681,28 @@ body {
   font-size: 13px;
 }
 
-#bibliography-panel li small {
-  color: #8a5a00;
-  font-size: 11px;
+/* 인용하지 않은 문헌 아래의 [목록에 넣기] */
+#bibliography-panel li label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-self: start;
+  margin: 0 0 4px 9px;
+  color: #666;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#bibliography-panel li input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+#bibliography-panel li input:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
 }
 
 /* 방금 넣은 문헌 */
@@ -692,6 +715,7 @@ body {
   padding: 8px 12px 12px;
   color: #666;
   font-size: 13px;
+  white-space: pre-line;
 }
 
 /* 칸이 많으면 칸만 스크롤하고, 미리 보기와 버튼은 늘 보이게 한다. */
@@ -871,7 +895,8 @@ body {
 }
 
 .settings-dialog select,
-.settings-dialog input {
+.settings-dialog input,
+.settings-dialog textarea {
   box-sizing: border-box;
   width: 100%;
   height: 32px;
@@ -883,13 +908,22 @@ body {
   font: inherit;
 }
 
+.settings-dialog textarea {
+  display: block;
+  height: auto;
+  padding: 4px 8px;
+  resize: vertical;
+}
+
 .settings-dialog select:focus,
-.settings-dialog input:focus {
+.settings-dialog input:focus,
+.settings-dialog textarea:focus {
   border-color: #1a73e8;
   outline: none;
 }
 
-.settings-dialog input[aria-invalid='true'] {
+.settings-dialog input[aria-invalid='true'],
+.settings-dialog textarea[aria-invalid='true'] {
   border-color: #c5221f;
 }
 
@@ -913,7 +947,78 @@ body {
   margin-top: 20px;
 }
 
+/* 설정의 갈래 */
+.settings-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  border-bottom: 1px solid #ddd;
+}
+
+.settings-tabs button[role='tab'] {
+  padding: 4px 12px;
+  border-color: transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 4px 4px 0 0;
+}
+
+.settings-tabs button[aria-selected='true'] {
+  border-bottom-color: #1a73e8;
+  color: #1558b0;
+  font-weight: bold;
+}
+
+.settings-dialog button:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
+}
+
+/* 갈래를 바꿔도 창의 크기와 자리가 그대로이게 높이를 정해 두고, 낮은 창에서는 줄인다. */
+.settings-content {
+  flex: 0 1 480px;
+  min-height: 0;
+  /* 초점 표시와 스크롤 막대가 칸에 붙지 않게 한다. */
+  margin: 0 -8px;
+  padding: 16px 8px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 틀이나 미리 보기가 여러 줄이어도 이름은 첫 줄에 맞춘다. */
+.settings-row:has(textarea) {
+  align-items: start;
+}
+
+.settings-row:has(textarea) label {
+  padding-top: 4px;
+}
+
+.template-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 8px;
+}
+
+.settings-dialog .template-fields button {
+  padding: 0 6px;
+  font-size: 13px;
+}
+
+#settings-template-message {
+  /* 미리 보기의 줄 수가 달라져도 아래의 버튼이 되도록 움직이지 않게 한다. */
+  min-height: 3.4em;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.settings-dialog button:disabled {
+  color: #888;
+  cursor: default;
+}
+
 /* 창이 화면보다 길면 제목과 [닫기]는 남기고 가운데 글만 스크롤한다. */
+.tabbed-dialog[open],
 .reading-dialog[open] {
   display: flex;
   flex-direction: column;
