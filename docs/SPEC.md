@@ -378,7 +378,7 @@ F1~F12는 v1의 기능이다. F13부터는 v1 이후에 더한 기능이다 (D-3
 
 - 비운 칸은 앞뒤의 문장 부호와 함께 빠진다. 예: 출판사를 비운 국내 책은 `김철수(2010), 『제목』.`
 - 저자를 모두 적는다. 국내는 `김철수·이영희·박민수`, 외국은 첫 저자만 `성, 이름`이고 나머지는 `이름 성`이다. 예: `Coleman, Linda and Paul Kay.`, 셋이면 `Coleman, Linda, Paul Kay and John Smith.`
-- 외국 책 속의 글의 엮은이는 첫 사람도 `이름 성`으로 적는다. 예: `In Linda Coleman and Paul Kay (eds.)`
+- 외국 책 속의 글의 엮은이는 첫 사람도 `이름 성`으로 적는다. 성을 앞에 쓰는 것은 목록에서 알파벳순으로 찾는 첫 저자뿐이다. 예: `In Paul Kay (ed.), …`, 둘이면 `In Paul Kay and John Smith (eds.), …`, 셋이면 `In Paul Kay, John Smith and Mary Lee (eds.), …`
 - 외국 논문의 제목이 물음표, 느낌표, 마침표로 끝나거나 저자의 이름이 `J.`로 끝나면 마침표를 더 붙이지 않는다.
 
 **목록의 순서 (D-84)**

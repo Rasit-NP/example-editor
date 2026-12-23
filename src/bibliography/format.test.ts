@@ -307,11 +307,17 @@ describe('저자와 엮은이', () => {
     expect(format('chapter', values)).toBe('김철수(2010), 「제목」, 이영희·박민수 편.')
   })
 
-  it('외국 엮은이가 여럿이면 (eds.)로 적는다', () => {
-    const authors = people('Coleman, Linda')
-    const two = { ...rest, authors, editors: people('Kay, Paul', 'Smith, John') }
-    expect(format('foreignChapter', two)).toBe(
-      'Coleman, Linda. (2010), 제목. In Paul Kay and John Smith (eds.).',
+  it.each([
+    [people('Kay, Paul'), 'Paul Kay (ed.)'],
+    [people('Kay, Paul', 'Smith, John'), 'Paul Kay and John Smith (eds.)'],
+    [
+      people('Kay, Paul', 'Smith, John', 'Lee, Mary'),
+      'Paul Kay, John Smith and Mary Lee (eds.)',
+    ],
+  ])('외국 엮은이는 첫 사람도 이름을 앞에 쓴다: %o', (editors, expected) => {
+    const values = { ...rest, authors: people('Coleman, Linda'), editors, bookTitle: 'Book' }
+    expect(format('foreignChapter', values)).toBe(
+      `Coleman, Linda. (2010), 제목. In ${expected}, *Book*.`,
     )
   })
 })
