@@ -1,5 +1,7 @@
 import { undoDepth } from '@tiptap/pm/history'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Source } from '../bibliography/source'
+import { putSource, removeSource } from '../editor/bibliography'
 import {
   getNumberingSettings,
   onNumberingSettingsChange,
@@ -466,6 +468,22 @@ describe('열기', () => {
             content: [paragraph(text)],
           },
         ],
+        [
+          '망가진 인용',
+          {
+            type: 'doc',
+            attrs,
+            content: [paragraph({ type: 'citation', attrs: { cited: ['a'], style: 'narrative' } })],
+          },
+        ],
+        [
+          '모르는 모양의 인용',
+          {
+            type: 'doc',
+            attrs,
+            content: [paragraph({ type: 'citation', attrs: { cited: [], style: 'footnote' } })],
+          },
+        ],
         ['문서가 아닌 요소', paragraph(text)],
         ['없는 내용', null],
       ] as [string, object][]
@@ -644,6 +662,30 @@ describe('묶음·범위 참조와 버전 1 파일', () => {
     file.restore(versionOneFile(), null)
     expect(textOf(test)).toEqual(versionOneLines)
     expect(file.getState().isDirty).toBe(true)
+  })
+
+  it('인용은 저장하고 다시 열거나 복구해도 그대로이고, 지운 문헌은 저장 전에 되돌릴 수 있다', async () => {
+    const book = (id: string, name: string, year: string): Source => {
+      return { id, type: 'book', authors: [{ name, given: '' }], year, title: '제목' }
+    }
+    const first = start('|', '(1) 하나')
+    putSource(first.test.editor, book('kim', '김철수', '2010'))
+    putSource(first.test.editor, book('lee', '이영희', '2015'))
+    first.test.cite(['kim', 'lee:7'], 'parenthetical')
+    removeSource(first.test.editor, 'lee')
+    expect(textOf(first.test)[0]).toBe('[(김철수 2010)]')
+    await saveAs(first.file, '지운 인용.yemun')
+    expect(await linesIn('지운 인용.yemun')).toEqual(['[(김철수 2010)]', '(1) 하나'])
+    expect(JSON.parse(files.contents.get('지운 인용.yemun')!).version).toBe(3)
+
+    first.test.undo()
+    expect(textOf(first.test)[0]).toBe('[(김철수 2010, 이영희 2015: 7)]')
+    await saveAs(first.file, '인용.yemun')
+    expect(await linesIn('인용.yemun')).toEqual(['[(김철수 2010, 이영희 2015: 7)]', '(1) 하나'])
+
+    const recovered = start()
+    recovered.file.restore(files.contents.get('인용.yemun')!, null)
+    expect(textOf(recovered.test)[0]).toBe('[(김철수 2010, 이영희 2015: 7)]')
   })
 
   it('묶음·범위 참조와 그 설정을 저장하고 다시 열어도 그대로다', async () => {
