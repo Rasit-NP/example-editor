@@ -33,7 +33,7 @@ function put(...sources: Source[]) {
 
 const visible = (selector: string) =>
   [...element.querySelectorAll<HTMLElement>(selector)].filter((one) => !one.closest('[hidden]'))
-const items = () => visible('li button').map(({ textContent }) => textContent)
+const items = () => visible('li button[data-id]').map(({ textContent }) => textContent)
 const heading = () => element.querySelector('h2')!.textContent
 const status = () => visible('[role="status"]')[0]?.textContent
 const preview = () => element.querySelector('.source-preview p:last-child')!
@@ -136,7 +136,7 @@ describe('목록', () => {
   it('↑, ↓로 찾기 칸과 문헌 사이를 옮겨 다닌다', () => {
     put(source('a', '김철수', '2010', '가'), source('b', '이영희', '2012', '나'))
     const search = field('참고문헌 찾기')
-    const [first, second] = visible('li button')
+    const [first, second] = visible('li button[data-id]')
     search.focus()
     press(document.activeElement!, 'ArrowDown')
     expect(document.activeElement).toBe(first)
@@ -358,6 +358,85 @@ describe('고치고 지우기', () => {
     expect(sources()).toEqual([])
     button('고치기').click()
     expect(items()).toEqual(['김철수(2010), 『쓰던 것』.'])
+  })
+})
+
+describe('인용', () => {
+  const lines = () => test.lines().map((line) => line.replaceAll('|', ''))
+  const marks = () => visible('li').map((one) => one.querySelector('small')?.textContent ?? '')
+  const citeButton = (nth: number) =>
+    visible('li button').filter(({ textContent }) => textContent === '인용')[nth]!
+
+  beforeEach(async () => {
+    put(
+      source('sa', '김철수', '2010', '사동문'),
+      source('pi', '김철수', '2010', '피동문'),
+      source('lee', '이영희', '2015', '조사'),
+    )
+    await panel.toggle()
+  })
+
+  it('[인용]을 누르면 마지막 커서 자리에 문장 속 모양으로 들어가고 초점이 본문으로 간다', async () => {
+    test.putCursor('예문', 1)
+    citeButton(2).focus()
+    citeButton(2).click()
+    await settle()
+    expect(test.lines()).toEqual(['글', '(1) 예[이영희(2015)]|문'])
+    expect(document.activeElement).toBe(test.dom)
+    test.undo()
+    expect(test.lines()).toEqual(['글', '(1) 예|문'])
+  })
+
+  it('인용하지 않은 문헌에만 표시하고, 저자와 연도가 같은 문헌은 본문과 같게 구별한다', () => {
+    expect(marks()).toEqual(['인용 안 함', '인용 안 함', '인용 안 함'])
+    test.cite('pi')
+    expect(marks()).toEqual(['인용 안 함', '', '인용 안 함'])
+    expect(items()[1]).toBe('김철수(2010), 『피동문』.')
+    test.cite('sa')
+    expect(marks()).toEqual(['', '', '인용 안 함'])
+    expect(items().slice(0, 2)).toEqual(['김철수(2010a), 『사동문』.', '김철수(2010b), 『피동문』.'])
+    fill({ '참고문헌 찾기': '2010b' })
+    expect(items()).toEqual(['김철수(2010b), 『피동문』.'])
+  })
+
+  it('인용 중인 문헌을 지우면 묻고, 지우면 구별이 없어지며, 되돌리면 묻지 않고 모두 돌아온다', async () => {
+    test.cite('sa')
+    test.cite('pi')
+    button('김철수(2010b), 『피동문』.').click()
+    button('지우기').click()
+    expect(test.question()).toBe(
+      '지우려는 문헌을 인용한 곳이 1군데 있습니다. 지우면 그 인용은 (??)로 표시됩니다.',
+    )
+    test.answer('취소')
+    await settle()
+    expect(sources()).toHaveLength(3)
+    expect(heading()).toBe('문헌 고치기')
+
+    button('지우기').click()
+    test.answer('지우기')
+    await settle()
+    expect(lines()[0]).toBe('글[김철수(2010)][(??)]')
+    expect(items()).toEqual(['김철수(2010), 『사동문』.', '이영희(2015), 『조사』.'])
+    press(document.activeElement!, 'KeyZ', { ctrlKey: true })
+    expect(test.dialog()).toBeNull()
+    expect(lines()[0]).toBe('글[김철수(2010a)][김철수(2010b)]')
+    expect(items()[1]).toBe('김철수(2010b), 『피동문』.')
+  })
+
+  it('여러 문헌을 가리키는 인용에서는 그 문헌만 빠진다고 알린다', () => {
+    test.cite(['sa', 'lee'], 'parenthetical')
+    button('이영희(2015), 『조사』.').click()
+    button('지우기').click()
+    expect(test.question()).toContain('지우면 그 인용에서 빠지고, 남은 것만 표시됩니다.')
+    test.answer('지우기')
+    expect(lines()[0]).toBe('글[(김철수 2010)]')
+  })
+
+  it('쓰던 칸은 본문에 인용을 넣어도 그대로다', () => {
+    button('김철수(2010), 『사동문』.').click()
+    fill({ 제목: '쓰던 것' })
+    test.cite('pi')
+    expect(field('제목').value).toBe('쓰던 것')
   })
 })
 
