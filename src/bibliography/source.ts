@@ -52,6 +52,8 @@ export interface Source extends SourceValues {
   /** 바뀌지 않는 고유 id */
   id: string
   type: SourceType
+  /** 본문에 인용하지 않아도 참고문헌 목록에 넣기로 표시했는지. 표시하지 않았으면 없다. */
+  alwaysListed?: true
 }
 
 interface SourceTypeInfo {
@@ -198,9 +200,10 @@ export function isSourceList(value: unknown): value is readonly Source[] {
 
 function isSource(value: unknown): value is Source {
   if (typeof value !== 'object' || value === null) return false
-  const { id, type, ...values } = value as Record<string, unknown>
+  const { id, type, alwaysListed, ...values } = value as Record<string, unknown>
   if (typeof id !== 'string' || typeof type !== 'string') return false
   if (!Object.hasOwn(SOURCE_TYPES, type)) return false
+  if (alwaysListed !== undefined && alwaysListed !== true) return false
   const { fields, isForeign } = SOURCE_TYPES[type as SourceType]
   const isValid = Object.entries(values).every(([key, content]) => {
     const field = fields.find((name) => name === key)

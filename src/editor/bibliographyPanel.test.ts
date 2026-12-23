@@ -1,8 +1,10 @@
 import { undoDepth } from '@tiptap/pm/history'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_BIBLIOGRAPHY_SETTINGS } from '../bibliography/settings'
 import type { Source, SourceType } from '../bibliography/source'
 import { getSources, putSource } from './bibliography'
 import { createBibliographyPanel, type BibliographyPanel } from './bibliographyPanel'
+import { setBibliographySettings } from './citationDisplay'
 import { getContent, replaceContent } from './documentContent'
 import { TestEditor } from './testEditor'
 
@@ -363,7 +365,15 @@ describe('고치고 지우기', () => {
 
 describe('인용', () => {
   const lines = () => test.lines().map((line) => line.replaceAll('|', ''))
-  const marks = () => visible('li').map((one) => one.querySelector('small')?.textContent ?? '')
+  /** 문헌마다 목록에 들어가는지와 [목록에 넣기]의 상태. 고를 것이 없으면 '늘'이다. */
+  const marks = () =>
+    visible('li').map((one) => {
+      const mark = one.querySelector('input')
+      const isListed = !one.classList.contains('unlisted')
+      expect(isListed).toBe(mark?.checked ?? true)
+      return mark ? (mark.checked ? '켬' : '끔') : '늘'
+    })
+  const markOf = (id: string) => element.querySelector<HTMLInputElement>(`li input[data-id=${id}]`)!
   const citeButton = (nth: number) =>
     visible('li button').filter(({ textContent }) => textContent === '인용')[nth]!
 
@@ -387,16 +397,67 @@ describe('인용', () => {
     expect(test.lines()).toEqual(['글', '(1) 예|문'])
   })
 
-  it('인용하지 않은 문헌에만 표시하고, 저자와 연도가 같은 문헌은 본문과 같게 구별한다', () => {
-    expect(marks()).toEqual(['인용 안 함', '인용 안 함', '인용 안 함'])
+  it('인용하지 않은 문헌만 목록에 넣을지 고르고, 저자와 연도가 같은 문헌은 본문과 같게 구별한다', () => {
+    expect(marks()).toEqual(['끔', '끔', '끔'])
     test.cite('pi')
-    expect(marks()).toEqual(['인용 안 함', '', '인용 안 함'])
+    expect(marks()).toEqual(['끔', '늘', '끔'])
     expect(items()[1]).toBe('김철수(2010), 『피동문』.')
     test.cite('sa')
-    expect(marks()).toEqual(['', '', '인용 안 함'])
+    expect(marks()).toEqual(['늘', '늘', '끔'])
     expect(items().slice(0, 2)).toEqual(['김철수(2010a), 『사동문』.', '김철수(2010b), 『피동문』.'])
     fill({ '참고문헌 찾기': '2010b' })
     expect(items()).toEqual(['김철수(2010b), 『피동문』.'])
+  })
+
+  it('[목록에 넣기]를 켜면 목록에 들어가고 구별에도 들며, 실행 취소와 고치기에도 표시가 맞는다', () => {
+    test.cite('pi')
+    expect(status()).toContain('[전체 복사]의 참고문헌 목록에 들어가지 않습니다')
+    markOf('sa').focus()
+    markOf('sa').click()
+    expect(marks()).toEqual(['켬', '늘', '끔'])
+    expect(document.activeElement).toBe(markOf('sa'))
+    expect(items().slice(0, 2)).toEqual(['김철수(2010a), 『사동문』.', '김철수(2010b), 『피동문』.'])
+    expect(lines()[0]).toBe('글[김철수(2010b)]')
+    expect(sources().find(({ id }) => id === 'sa')!.alwaysListed).toBe(true)
+
+    button('김철수(2010a), 『사동문』.').click()
+    fill({ 제목: '사동사' })
+    button('고치기').click()
+    expect(marks()).toEqual(['켬', '늘', '끔'])
+
+    test.undo()
+    test.undo()
+    expect(marks()).toEqual(['끔', '늘', '끔'])
+    expect(items()[0]).toBe('김철수(2010), 『사동문』.')
+    test.redo()
+    expect(marks()).toEqual(['켬', '늘', '끔'])
+
+    // 인용했다가 없애도 켜 둔 표시는 남고, 다시 끌 수 있다.
+    test.cite('sa')
+    expect(marks()[0]).toBe('늘')
+    test.undo()
+    expect(marks()[0]).toBe('켬')
+    markOf('sa').click()
+    expect(marks()[0]).toBe('끔')
+    expect('alwaysListed' in sources().find(({ id }) => id === 'sa')!).toBe(false)
+  })
+
+  it('사전·말뭉치·웹 자료는 인용하지 않아도 늘 들어가고, 모두 들어가면 흐린 문헌을 설명하지 않는다', () => {
+    put(source('dic', '국립국어원', '2020', '사전', { type: 'database' }))
+    expect(marks()[0]).toBe('늘')
+    for (const id of ['sa', 'pi', 'lee']) markOf(id).click()
+    expect(status()).not.toContain('흐린 문헌')
+  })
+
+  it('설정을 바꾸면 목록과 쓰고 있는 칸의 미리 보기가 바로 바뀐다', () => {
+    const { citation } = DEFAULT_BIBLIOGRAPHY_SETTINGS
+    setBibliographySettings(test.editor, { citation, sourceTemplates: { book: '{저자}: {제목}' } })
+    expect(items()).toEqual(['김철수: 사동문', '김철수: 피동문', '이영희: 조사'])
+    button('이영희: 조사').click()
+    fill({ 제목: '어미' })
+    setBibliographySettings(test.editor, DEFAULT_BIBLIOGRAPHY_SETTINGS)
+    expect(preview().textContent).toBe('이영희(2015), 『어미』.')
+    expect(field('제목').value).toBe('어미')
   })
 
   it('인용 중인 문헌을 지우면 묻고, 지우면 구별이 없어지며, 되돌리면 묻지 않고 모두 돌아온다', async () => {

@@ -22,6 +22,8 @@ interface SourceFormOptions {
   source: Source | null
   /** 새로 넣을 때 처음에 골라 둘 종류 */
   initialType: SourceType
+  /** 그 종류의 문헌을 목록에 보이는 지금의 틀 */
+  getTemplate: (type: SourceType) => string
   /** 꼭 필요한 칸을 모두 채우고 [추가]나 [고치기]를 눌렀을 때 부른다. */
   onSave: (source: Source) => void
   onRemove: () => void
@@ -34,6 +36,8 @@ export interface SourceForm {
   isChanged: () => boolean
   /** 쓰던 칸에 초점을 둔다. 처음이면 가장 먼저 쓸 칸이다. */
   focus: () => void
+  /** 설정의 틀이 바뀌었을 때 미리 보기를 다시 보여 준다. */
+  refreshPreview: () => void
 }
 
 const EXAMPLES: Partial<Record<TextField, string>> = {
@@ -103,10 +107,13 @@ export function createSourceForm(options: SourceFormOptions): SourceForm {
 
   /** 넣을 수 없는 까닭을 알린 다음에는 칸을 고칠 때마다 다시 본다. */
   let isChecked = false
-  const update = () => {
-    const runs = formatSource(type, values())
+  const refreshPreview = () => {
+    const runs = formatSource(type, values(), '', options.getTemplate(type))
     previewText.className = runs.length > 0 ? '' : 'empty'
     previewText.replaceChildren(...(runs.length > 0 ? renderRuns(runs) : [EMPTY_PREVIEW]))
+  }
+  const update = () => {
+    refreshPreview()
     if (isChecked) showProblems()
   }
 
@@ -274,6 +281,7 @@ export function createSourceForm(options: SourceFormOptions): SourceForm {
       if (lastFocused && dom.contains(lastFocused)) lastFocused.focus()
       else (source ? fields.querySelector('input')! : typeSelect).focus()
     },
+    refreshPreview,
   }
 }
 
@@ -291,7 +299,8 @@ function copyPeople(people: readonly Person[] = []): Person[] {
   return people.length > 0 ? people.map((person) => ({ ...person })) : [{ name: '', given: '' }]
 }
 
-function createTypeSelect(type: SourceType): HTMLSelectElement {
+/** 문헌의 종류를 국내와 외국으로 나누어 고르는 목록 */
+export function createTypeSelect(type: SourceType): HTMLSelectElement {
   const select = document.createElement('select')
   for (const [label, isForeign] of [
     ['국내', false],

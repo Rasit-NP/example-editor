@@ -1,5 +1,7 @@
 import { undoDepth } from '@tiptap/pm/history'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_BIBLIOGRAPHY_SETTINGS } from '../bibliography/settings'
+import { setBibliographySettings } from '../editor/citationDisplay'
 import { getNumberingSettings, setNumberingSettings } from '../editor/exampleNumbering'
 import { TestEditor } from '../editor/testEditor'
 import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
@@ -112,8 +114,19 @@ describe('복구본 남기기', () => {
     const { test } = await openTab()
     setNumberingSettings(test.editor, custom)
     await settle()
-    expect(parseDocument(copies()[0]!.text).settings).toEqual(custom)
+    expect(parseDocument(copies()[0]!.text).settings?.numbering).toEqual(custom)
     setNumberingSettings(test.editor, DEFAULT_NUMBERING_SETTINGS)
+    await settle()
+    expect(copies()).toEqual([])
+
+    const bibliography = {
+      ...DEFAULT_BIBLIOGRAPHY_SETTINGS,
+      sourceTemplates: { book: '{저자}. {제목}.' },
+    }
+    setBibliographySettings(test.editor, bibliography)
+    await settle()
+    expect(parseDocument(copies()[0]!.text).settings?.bibliography).toEqual(bibliography)
+    setBibliographySettings(test.editor, DEFAULT_BIBLIOGRAPHY_SETTINGS)
     await settle()
     expect(copies()).toEqual([])
   })

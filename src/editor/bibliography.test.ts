@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Source } from '../bibliography/source'
 import { createDocumentFile, type DocumentFile } from '../storage/documentFile'
 import { serializeDocument } from '../storage/documentFormat'
+import { DEFAULT_DOCUMENT_SETTINGS } from '../storage/documentSettings'
 import { MemoryFiles } from '../storage/memoryFiles'
-import { DEFAULT_NUMBERING_SETTINGS } from '../numbering/numbering'
 import { getDocumentKey, getSources, putSource, removeSource } from './bibliography'
 import { copyDocument } from './copyDocument'
 import { getNumbering } from './exampleNumbering'
@@ -219,7 +219,7 @@ describe('문서 파일', () => {
       attrs: { bibliography: [book('a', '하나'), book('a', '둘'), book('', '셋')] },
       content: [{ type: 'paragraph' }],
     }
-    files.contents.set('겹침.yemun', serializeDocument(document, DEFAULT_NUMBERING_SETTINGS))
+    files.contents.set('겹침.yemun', serializeDocument(document, DEFAULT_DOCUMENT_SETTINGS))
     const { test, file } = startFile()
     await open(file, '겹침.yemun')
     const ids = getSources(test.editor.state).map(({ id }) => id)
@@ -233,7 +233,7 @@ describe('문서 파일', () => {
 
   it('버전 2의 복구본은 문헌이 없는 문서로 복구한다', () => {
     const text = JSON.stringify({
-      ...JSON.parse(serializeDocument({}, DEFAULT_NUMBERING_SETTINGS)),
+      ...JSON.parse(serializeDocument({}, DEFAULT_DOCUMENT_SETTINGS)),
       version: 2,
       document: {
         type: 'doc',

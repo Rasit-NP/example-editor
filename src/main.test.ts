@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/core'
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { DEFAULT_NUMBERING_SETTINGS } from './numbering/numbering'
 import { serializeDocument } from './storage/documentFormat'
+import { DEFAULT_DOCUMENT_SETTINGS } from './storage/documentSettings'
 import { MemoryRecovery } from './storage/memoryRecovery'
 import type { RecoveryStore } from './storage/recoveryStore'
 
@@ -53,7 +53,7 @@ function keep(text: string) {
   memory.copies.set(text, {
     text: serializeDocument(
       { type: 'doc', attrs: { bibliography: [] }, content },
-      DEFAULT_NUMBERING_SETTINGS,
+      DEFAULT_DOCUMENT_SETTINGS,
     ),
     file: null,
     keptAt: new Date(2020, 0, 2),

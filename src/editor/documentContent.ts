@@ -1,24 +1,35 @@
 import type { Editor } from '@tiptap/core'
 import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
 import { EditorState } from '@tiptap/pm/state'
-import type { NumberingSettings } from '../numbering/numbering'
-import { isSameSettings } from '../numbering/settings'
+import { isSameDocumentSettings, type DocumentSettings } from '../storage/documentSettings'
 import { renewSourceIds } from './bibliography'
+import { getBibliographySettings, setBibliographySettings } from './citationDisplay'
 import { renewMissingIds } from './exampleIds'
 import { getNumberingSettings, setNumberingSettings } from './exampleNumbering'
 
 /** 어느 순간의 문서 내용과 표기 설정. 둘 다 바뀌지 않는 값이므로 그대로 들고 있어도 된다. */
 export interface DocumentContent {
   doc: ProseMirrorNode
-  settings: Readonly<NumberingSettings>
+  settings: Readonly<DocumentSettings>
 }
 
 export function getContent({ state }: Editor): DocumentContent {
-  return { doc: state.doc, settings: getNumberingSettings(state) }
+  return { doc: state.doc, settings: getDocumentSettings(state) }
+}
+
+/** 지금 쓰고 있는 표기 설정 전부 */
+export function getDocumentSettings(state: EditorState): DocumentSettings {
+  return { numbering: getNumberingSettings(state), bibliography: getBibliographySettings(state) }
+}
+
+/** 표기 설정을 바꾸고 화면에 바로 반영한다. 실행 취소 기록에 남기지 않는다. */
+export function setDocumentSettings(editor: Editor, settings: Readonly<DocumentSettings>) {
+  setNumberingSettings(editor, settings.numbering)
+  setBibliographySettings(editor, settings.bibliography)
 }
 
 export function isSameContent(a: DocumentContent, b: DocumentContent): boolean {
-  return a.doc.eq(b.doc) && isSameSettings(a.settings, b.settings)
+  return a.doc.eq(b.doc) && isSameDocumentSettings(a.settings, b.settings)
 }
 
 /**
@@ -53,7 +64,7 @@ export function replaceContent(editor: Editor, { doc, settings }: DocumentConten
   // 새 문서가 쓰던 요소를 다시 쓰면 새 문서의 글이 망가지므로, 화면의 요소를 모두 새로 만든다.
   editor.createNodeViews()
   view.updateState(EditorState.create({ doc, plugins: [...view.state.plugins] }))
-  setNumberingSettings(editor, settings)
+  setDocumentSettings(editor, settings)
   // 상태를 바로 바꾸면 아무에게도 알리지 않는다. 도구 모음 등이 새 문서를 보게 한다.
   view.dispatch(view.state.tr)
   document.documentElement.scrollTop = 0

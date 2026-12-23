@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import type { Command } from '@tiptap/pm/state'
-import type { NumberingSettings } from '../numbering/numbering'
+import type { DocumentSettings } from '../storage/documentSettings'
 import type { BibliographyPanel } from './bibliographyPanel'
 import { finishComposition } from './composition'
 import { copyDocument } from './copyDocument'
@@ -13,7 +13,7 @@ import { openSettingsDialog } from './settingsDialog'
 
 interface ToolbarOptions {
   /** 설정 창에서 표기 설정을 바꿀 때마다 부른다. */
-  onChooseSettings?: (settings: Readonly<NumberingSettings>) => void
+  onChooseSettings?: (settings: Readonly<DocumentSettings>) => void
   /** 처음에 줄 번호가 켜져 있는지 */
   isLineNumbersShown?: boolean
   /** [줄 번호]를 눌러 켜고 끌 때마다 부른다. */
@@ -54,7 +54,7 @@ export function createToolbar(
   addButton('예문', '새 예문 넣기 (Ctrl+Enter)', run(insertExample))
   const subExampleButton = addButton('하위 예문', '하위 예문 추가 (Alt+Enter)', run(addSubExample))
   addButton('참조', '참조 넣기 (Ctrl+K)', run(openReferencePicker))
-  addButton('설정', '번호와 참조의 표기 바꾸기', () => openSettingsDialog(editor, onChooseSettings))
+  addButton('설정', '번호, 참조, 인용, 참고문헌의 표기 바꾸기', () => openSettingsDialog(editor, onChooseSettings))
   const lineNumbersButton = addButton('줄 번호', '왼쪽의 줄 번호 켜고 끄기', () => {
     isLineNumbersShown = !isLineNumbersShown
     showPressed()
@@ -70,7 +70,7 @@ export function createToolbar(
     bibliographyButton.setAttribute('aria-pressed', `${isShown}`)
   showBibliographyPressed(bibliographyPanel?.isShown() ?? false)
   bibliographyPanel?.onToggle(showBibliographyPressed)
-  addButton('전체 복사', '한글에 붙여 넣을 수 있게 문서 전체를 복사', () => {
+  addButton('전체 복사', '한글에 붙여 넣을 수 있게 문서 전체와 참고문헌을 복사', () => {
     void copyDocument(editor).then((isCopied) => {
       if (isCopied) showCopied()
     })

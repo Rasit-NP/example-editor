@@ -1,6 +1,7 @@
 import { redoDepth, undoDepth } from '@tiptap/pm/history'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
+import { DEFAULT_DOCUMENT_SETTINGS } from '../storage/documentSettings'
 import { createEditor } from './createEditor'
 import {
   getBrokenReferences,
@@ -92,9 +93,12 @@ describe('표기 설정', () => {
 
   it('주어진 설정으로 시작한다', () => {
     open()
-    const settings: NumberingSettings = { ...DEFAULT_NUMBERING_SETTINGS, exampleFormat: '<{n}>' }
-    const editor = createEditor(document.createElement('div'), settings)
-    expect(getNumberingSettings(editor.state)).toEqual(settings)
+    const numbering: NumberingSettings = { ...DEFAULT_NUMBERING_SETTINGS, exampleFormat: '<{n}>' }
+    const editor = createEditor(document.createElement('div'), {
+      ...DEFAULT_DOCUMENT_SETTINGS,
+      numbering,
+    })
+    expect(getNumberingSettings(editor.state)).toEqual(numbering)
     editor.commands.insertContent({ type: 'example', content: [{ type: 'exampleText' }] })
     expect(editor.view.dom.querySelector('.example-marker')?.textContent).toBe('<1>')
     editor.destroy()
