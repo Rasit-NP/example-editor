@@ -28,7 +28,7 @@ interface NumberingState {
 
 const numberingKey = new PluginKey<NumberingState>('exampleNumbering')
 
-/** 문서나 표기 설정이 바뀔 때마다 번호와 기호를 다시 계산해 플러그인 상태에 둔다. */
+/** 글이나 표기 설정이 바뀔 때마다 번호와 기호를 다시 계산해 플러그인 상태에 둔다. */
 export const ExampleNumbering = Extension.create<NumberingOptions>({
   name: 'exampleNumbering',
 
@@ -41,9 +41,10 @@ export const ExampleNumbering = Extension.create<NumberingOptions>({
         key: numberingKey,
         state: {
           init: (_config, state) => numberDocument(state.doc, initialSettings),
-          apply: (tr, previous) => {
+          apply: (tr, previous, oldState) => {
             const settings: Readonly<NumberingSettings> | undefined = tr.getMeta(numberingKey)
-            return settings || tr.docChanged
+            // 참고문헌만 바뀌면 문서는 달라져도 글은 그대로다.
+            return settings || tr.doc.content !== oldState.doc.content
               ? numberDocument(tr.doc, settings ?? previous.settings)
               : previous
           },
@@ -96,7 +97,7 @@ export function getBrokenReferences(state: EditorState): readonly number[] {
   return numberingKey.getState(state)?.brokenReferences ?? []
 }
 
-/** 예문, 하위 예문, 참조의 decoration에서 그 자리에 표시할 글자를 찾는다. */
+/** 예문, 하위 예문, 참조, 인용의 decoration에서 그 자리에 표시할 글자를 찾는다. */
 export function getDisplayText(decorations: readonly Decoration[]): string {
   for (const { spec } of decorations) {
     if (typeof spec.displayText === 'string') return spec.displayText
@@ -104,8 +105,8 @@ export function getDisplayText(decorations: readonly Decoration[]): string {
   return ''
 }
 
-/** 참조의 decoration을 보고 대상이 없는 오류 참조인지 가린다. */
-export function isBrokenReference(decorations: readonly Decoration[]): boolean {
+/** 참조나 인용의 decoration을 보고 가리키는 것이 없는 오류인지 가린다. */
+export function isBroken(decorations: readonly Decoration[]): boolean {
   return decorations.some(({ spec }) => spec.broken === true)
 }
 

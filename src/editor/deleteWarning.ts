@@ -88,7 +88,7 @@ function askBefore(
   const name = losesExample ? '예문' : '하위 예문'
   storage.dialog = openConfirmDialog({
     label: `${name} 지우기`,
-    message: `지우려는 ${name}을 참조하는 곳이 ${affected.length}군데 있습니다. ${explainResult(affected)}`,
+    message: `지우려는 ${name}을 참조하는 곳이 ${affected.length}군데 있습니다. ${explainRemoval('참조', affected)}`,
     confirmLabel: '지우기',
     onClose: (confirmed) => {
       storage.dialog = null
@@ -152,12 +152,16 @@ function findAffected(
   return affected
 }
 
-/** 지운 뒤에 참조가 어떻게 보이는지 알린다. */
-function explainResult(affected: readonly AffectedReference[]): string {
+/** 지운 뒤에 참조나 인용이 어떻게 보이는지 알린다. `isBroken`은 가리키는 것이 하나도 남지 않는 것이다. */
+export function explainRemoval(
+  name: '참조' | '인용',
+  affected: readonly { isBroken: boolean }[],
+): string {
+  const particle = name === '참조' ? '는' : '은'
   const brokenCount = affected.filter(({ isBroken }) => isBroken).length
-  if (brokenCount === affected.length) return '지우면 그 참조는 (??)로 표시됩니다.'
-  if (brokenCount === 0) return '지우면 그 참조에서 빠지고, 남은 것만 표시됩니다.'
-  return '지우면 그 참조에서 빠지고, 가리키는 것이 모두 없어지는 참조는 (??)로 표시됩니다.'
+  if (brokenCount === affected.length) return `지우면 그 ${name}${particle} (??)로 표시됩니다.`
+  if (brokenCount === 0) return `지우면 그 ${name}에서 빠지고, 남은 것만 표시됩니다.`
+  return `지우면 그 ${name}에서 빠지고, 가리키는 것이 모두 없어지는 ${name}${particle} (??)로 표시됩니다.`
 }
 
 /**

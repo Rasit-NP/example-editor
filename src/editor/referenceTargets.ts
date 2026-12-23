@@ -1,6 +1,8 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { EditorState } from '@tiptap/pm/state'
+import { resolveCitation } from '../bibliography/citation'
 import { resolveReference } from '../numbering/numbering'
+import { getCitableSources } from './citationDisplay'
 import { isExample } from './exampleCommands'
 import { getNumbering, getNumberingSettings } from './exampleNumbering'
 
@@ -31,15 +33,22 @@ export interface FilteredTargets {
 export function listTargets(state: EditorState): ReferenceTarget[] {
   const numbering = getNumbering(state)
   const settings = getNumberingSettings(state)
+  const citable = getCitableSources(state)
   const targets: ReferenceTarget[] = []
 
+  /** 글에 든 참조와 인용은 지금 보이는 글자로, 줄바꿈은 빈칸으로 바꾼다. */
+  const readLeaf = ({ type, attrs }: ProseMirrorNode): string => {
+    if (type.name === 'reference') return resolveReference(numbering, attrs.targetIds, settings).text
+    if (type.name === 'citation') return resolveCitation(citable, attrs.cited, attrs.style).text
+    return ' '
+  }
   const add = (id: string, textblock: ProseMirrorNode) => {
     const entry = numbering.get(id)
     if (!entry) return
     const { kind, displayText, referenceText } = entry
     const label = entry.kind === 'subExample' ? entry.label : ''
     const number = `${entry.number}${label}`
-    const text = readText(textblock, (ids) => resolveReference(numbering, ids, settings).text)
+    const text = textblock.textBetween(0, textblock.content.size, '', readLeaf)
     targets.push({
       id,
       kind,
@@ -200,14 +209,4 @@ function isNextTarget(
 
 function normalize(text: string): string {
   return text.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase()
-}
-
-/** 글에 든 참조는 현재 번호로, 줄바꿈은 빈칸으로 바꿔 한 줄로 읽는다. */
-function readText(
-  textblock: ProseMirrorNode,
-  readReference: (targetIds: readonly string[]) => string,
-): string {
-  return textblock.textBetween(0, textblock.content.size, '', (leaf) =>
-    leaf.type.name === 'reference' ? readReference(leaf.attrs.targetIds) : ' ',
-  )
 }

@@ -1,22 +1,26 @@
-import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
-import { parseNumberingSettings } from '../numbering/settings'
+import {
+  DEFAULT_DOCUMENT_SETTINGS,
+  parseStoredSettings,
+  toStoredSettings,
+  type DocumentSettings,
+} from './documentSettings'
 
 const STORAGE_KEY = 'example-editor:last-numbering-settings'
 
 /** 이 PC의 설정 창에서 마지막으로 고른 표기 설정. 없거나 읽을 수 없으면 기본값이다. */
-export function loadLastSettings(): Readonly<NumberingSettings> {
+export function loadLastSettings(): Readonly<DocumentSettings> {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
-    return parseNumberingSettings(saved) ?? DEFAULT_NUMBERING_SETTINGS
+    return parseStoredSettings(saved) ?? DEFAULT_DOCUMENT_SETTINGS
   } catch {
-    return DEFAULT_NUMBERING_SETTINGS
+    return DEFAULT_DOCUMENT_SETTINGS
   }
 }
 
 /** 새 문서에서 쓸 수 있게 설정 창에서 고른 설정을 남긴다. 파일에서 온 설정에는 쓰지 않는다. */
-export function saveLastSettings(settings: Readonly<NumberingSettings>) {
+export function saveLastSettings(settings: Readonly<DocumentSettings>) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(toStoredSettings(settings)))
   } catch {
     // 브라우저가 저장을 막아도 지금 문서의 설정은 그대로 쓸 수 있다.
   }

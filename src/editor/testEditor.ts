@@ -2,6 +2,7 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
+import type { CitationStyle } from '../bibliography/citation'
 import { createEditor } from './createEditor'
 import { getNumbering } from './exampleNumbering'
 import { ExampleSelection } from './exampleSelection'
@@ -55,6 +56,7 @@ export class TestClipboard {
  * ```
  * `|`는 커서다. 두 번 쓰면 그 사이를 선택한 것이다. `/`는 줄바꿈이다.
  * `[(1가)]`는 화면에 `(1가)`로 보이는 참조다. 없는 번호를 쓰면 오류 참조가 된다.
+ * 인용도 화면에 보이는 글자를 `[김철수(2010)]`처럼 읽는다. 넣을 때는 `cite`를 쓴다.
  * 여럿을 가리키는 참조는 넣을 때 `[(3)+(4)+(5)]`처럼 `+`로 잇고, 읽을 때는 화면에 보이는 `[(3)~(5)]`로 읽는다.
  */
 export class TestEditor {
@@ -128,6 +130,16 @@ export class TestEditor {
       )
       if (!handled) view.dispatch(insert())
     }
+  }
+
+  /** 커서 자리에 인용을 넣는다. 쪽수가 있으면 `문헌의 id:쪽수`로 적는다. */
+  cite(sources: string | readonly string[], style: CitationStyle = 'narrative') {
+    const cited = [sources].flat().map((source) => {
+      const [sourceId, pages = ''] = source.split(':')
+      return { sourceId, pages }
+    })
+    this.editor.commands.insertContent({ type: 'citation', attrs: { cited, style } })
+    this.editor.view.dispatch(closeHistory(this.editor.state.tr))
   }
 
   /** 커서가 있는 빈 자리에 글을 조합하는 중이라 화면만 바뀐 상태를 만든다. */
@@ -305,7 +317,7 @@ export class TestEditor {
     for (let offset = 0; offset <= block.content.size; offset++) {
       if (pos + 1 + offset === from) text += '|'
       if (from !== to && pos + 1 + offset === to) text += '|'
-      if (block.nodeAt(offset)?.type.name === 'reference') {
+      if (['reference', 'citation'].includes(block.nodeAt(offset)?.type.name ?? '')) {
         text += `[${this.editor.view.nodeDOM(pos + 1 + offset)?.textContent}]`
         continue
       }

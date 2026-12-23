@@ -1,13 +1,14 @@
 import { Extension } from '@tiptap/core'
-import { closeHistory } from '@tiptap/pm/history'
 import type { Mark, Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
-import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
-import { toHangulText } from '../export/hangulText'
+import type { CitableSources } from '../bibliography/citation'
+import { appendBibliography, toHangulText } from '../export/hangulText'
 import type { Numbering, ReferenceSettings } from '../numbering/numbering'
 import { upgradeReferences } from '../storage/documentFormat'
+import { getCitableSources } from './citationDisplay'
 import { afterComposition } from './composition'
-import { startAction } from './exampleCommands'
+import { dispatchAlone, startAction } from './exampleCommands'
 import { getNumbering, getNumberingSettings } from './exampleNumbering'
 import { insertContent, pasteContent } from './pasteContent'
 import { readSelectedContent, removeSelectedContent, setCursorAt } from './selectedContent'
@@ -43,13 +44,6 @@ export const Clipboard = Extension.create({
   },
 })
 
-/** 앞뒤의 입력과 따로 실행 취소되게 적용한다. */
-function dispatchAlone(view: EditorView, tr: Transaction) {
-  if (!tr.docChanged) return
-  view.dispatch(tr)
-  view.dispatch(closeHistory(view.state.tr))
-}
-
 function handleCopy(view: EditorView, event: ClipboardEvent): boolean {
   const { state } = view
   const data = event.clipboardData
@@ -59,7 +53,13 @@ function handleCopy(view: EditorView, event: ClipboardEvent): boolean {
   const content = readSelectedContent(state.doc, state.selection)
   if (!content) return true
 
-  writeClipboard(data, content.nodes, getNumbering(state), getNumberingSettings(state))
+  writeClipboard(
+    data,
+    content.nodes,
+    getNumbering(state),
+    getNumberingSettings(state),
+    getCitableSources(state),
+  )
 
   if (event.type === 'cut' && view.editable) {
     const tr = startAction(state)
@@ -136,16 +136,21 @@ function handleDrop(view: EditorView, event: DragEvent): boolean {
 }
 
 /**
- * 한글에 붙일 글을 일반 텍스트와 HTML로 담는다. 번호, 기호, 참조는 `numbering`과 `settings`의 글자로 들어간다.
- * 이 편집기에 붙이면 글자가 아니라 원래 내용을 되살린다.
+ * 한글에 붙일 글을 일반 텍스트와 HTML로 담는다. 번호, 기호, 참조는 `numbering`과 `settings`의
+ * 글자로, 인용은 `citable`의 글자로 들어간다.
+ * `hasBibliography`면 글의 끝에 참고문헌 목록을 더한다.
+ * 이 편집기에 붙이면 글자가 아니라 원래 내용을 되살린다. 참고문헌 목록은 되살리지 않는다.
  */
 export function writeClipboard(
   data: DataTransfer,
   nodes: readonly ProseMirrorNode[],
   numbering: Numbering,
   settings: Readonly<ReferenceSettings>,
+  citable: CitableSources,
+  hasBibliography = false,
 ) {
-  const { text, html } = toHangulText(nodes, numbering, settings)
+  const content = toHangulText(nodes, numbering, settings, citable)
+  const { text, html } = hasBibliography ? appendBibliography(content, citable) : content
   data.clearData()
   data.setData('text/html', writeContent(nodes) + html)
   data.setData('text/plain', text)

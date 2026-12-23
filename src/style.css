@@ -77,8 +77,12 @@ body {
 }
 
 /* 버튼이 많아서, 오류 참조의 개수와 복사했다고 알리는 글이 잘리지 않게 여백을 줄인다. */
+#toolbar {
+  gap: 4px;
+}
+
 #toolbar button {
-  padding: 0 8px;
+  padding: 0 6px;
 }
 
 @media (max-width: 740px) {
@@ -89,7 +93,27 @@ body {
   }
 }
 
-/* 켜져 있는 [줄 번호] */
+/* 아주 좁은 창에서도 버튼이 창 밖으로 나가지 않게 한다. Chrome의 창은 500px까지 줄어든다. */
+@media (max-width: 720px) {
+  #toolbar {
+    gap: 2px;
+    padding: 8px;
+  }
+
+  #toolbar button {
+    padding: 0 4px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 620px) {
+  #toolbar button {
+    padding: 0 2px;
+    font-size: 12px;
+  }
+}
+
+/* 켜져 있는 [줄 번호]와 [참고문헌] */
 #toolbar button[aria-pressed='true'] {
   border-color: #1a73e8;
   background: #e8f0fe;
@@ -237,15 +261,21 @@ body {
   height: 0;
 }
 
-#editor .reference {
+#editor .reference,
+#editor .citation {
   padding: 0 1px;
   border-radius: 3px;
   background: #e3edfb;
-  white-space: nowrap;
   cursor: default;
 }
 
-#editor .reference.broken {
+/* 인용은 여러 문헌을 담아 길 수 있으므로 줄이 바뀌게 둔다. */
+#editor .reference {
+  white-space: nowrap;
+}
+
+#editor .reference.broken,
+#editor .citation.broken {
   background: #fde4e1;
   color: #c5221f;
 }
@@ -297,7 +327,7 @@ body {
   display: none;
 }
 
-.reference-popup input {
+.reference-popup input[type='text'] {
   flex: none;
   margin: 8px;
   padding: 4px 8px;
@@ -370,6 +400,398 @@ body {
 .reference-option-text.empty,
 .reference-option-full {
   color: #666;
+}
+
+/* 인용 목록. 참조 목록의 모양에 고른 문헌의 쪽수와 인용의 모양을 더한다. */
+.citation-popup {
+  width: 520px;
+}
+
+/* 창이 낮아도 몇 줄은 보이게 한다. */
+.citation-popup ul {
+  min-height: 60px;
+}
+
+.citation-picked {
+  flex: 0 1 auto;
+  min-height: 34px;
+  max-height: 140px;
+  padding-top: 4px;
+  border-top: 1px solid #ddd;
+  overflow-y: auto;
+}
+
+.citation-picked:empty {
+  display: none;
+}
+
+.citation-picked div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 16px;
+}
+
+.citation-picked span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.citation-popup .citation-picked input {
+  width: 110px;
+  margin: 0;
+  padding: 1px 8px;
+}
+
+.citation-popup p {
+  flex: none;
+  padding: 6px 16px;
+  overflow-wrap: anywhere;
+}
+
+.citation-styles {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  align-items: center;
+  padding: 0 16px 10px;
+}
+
+.citation-styles input {
+  margin: 0 4px 0 0;
+  vertical-align: middle;
+}
+
+.citation-styles small {
+  margin-left: auto;
+  color: #666;
+  font-size: 12px;
+}
+
+.citation-popup button {
+  flex: none;
+  padding: 1px 10px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.citation-popup button:hover {
+  background: #f0f0f0;
+}
+
+.citation-popup button.primary {
+  padding: 3px 16px;
+  border-color: #1a73e8;
+  background: #1a73e8;
+  color: #fff;
+}
+
+.citation-popup button.primary:hover {
+  background: #1558b0;
+}
+
+.citation-popup button.primary:disabled {
+  border-color: #bbb;
+  background: #eee;
+  color: #888;
+}
+
+.citation-popup button:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
+}
+
+/*
+ * 참고문헌 패널. 글의 오른쪽에 뜨고, 글을 스크롤해도 제자리에 있다. 글 위에 겹치는 요소라 글의 폭과 줄은 바뀌지 않는다.
+ * 글(가운데의 800px) 옆의 빈 곳에 맞추고, 빈 곳이 좁으면 오른쪽 끝에 붙어 글 위로 겹친다.
+ */
+#bibliography-panel {
+  --beside: calc(50% - 400px);
+  position: fixed;
+  top: 108px;
+  right: max(12px, var(--beside) - 412px);
+  bottom: 12px;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: clamp(320px, var(--beside) - 24px, 400px);
+  max-width: calc(100% - 24px);
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+#bibliography-panel[hidden],
+#bibliography-panel [hidden] {
+  display: none;
+}
+
+#bibliography-panel header {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid #ddd;
+}
+
+#bibliography-panel h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+}
+
+#bibliography-panel p {
+  margin: 0;
+}
+
+#bibliography-panel input,
+#bibliography-panel select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+#bibliography-panel input:focus,
+#bibliography-panel select:focus {
+  border-color: #1a73e8;
+  outline: none;
+}
+
+#bibliography-panel input[aria-invalid='true'] {
+  border-color: #c5221f;
+}
+
+#bibliography-panel button {
+  flex: none;
+  padding: 2px 12px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#bibliography-panel button:hover {
+  background: #f0f0f0;
+}
+
+#bibliography-panel button.primary {
+  border-color: #1a73e8;
+  background: #1a73e8;
+  color: #fff;
+}
+
+#bibliography-panel button.primary:hover {
+  background: #1558b0;
+}
+
+#bibliography-panel button.danger {
+  margin-left: auto;
+  border-color: #c5221f;
+  color: #c5221f;
+}
+
+#bibliography-panel button:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
+}
+
+.bibliography-list,
+.source-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#bibliography-panel .bibliography-list > input {
+  flex: none;
+  width: auto;
+  margin: 12px 12px 8px;
+}
+
+.bibliography-list ul {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+#bibliography-panel li {
+  display: grid;
+  grid-template-columns: 1fr 54px;
+  gap: 0 4px;
+  align-items: flex-start;
+}
+
+/* 논문의 참고문헌처럼 둘째 줄부터 들여 쓴다. */
+#bibliography-panel li button[data-id] {
+  min-width: 0;
+  padding: 4px 8px 4px 24px;
+  border-color: transparent;
+  text-align: left;
+  text-indent: -16px;
+  overflow-wrap: anywhere;
+}
+
+#bibliography-panel li button[data-id]:focus {
+  outline: none;
+  border-color: #1a73e8;
+}
+
+/* 참고문헌 목록에 들어가지 않는 문헌 */
+#bibliography-panel li.unlisted button[data-id] {
+  color: #757575;
+}
+
+/* 문헌 오른쪽의 [인용] */
+#bibliography-panel li div {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 0;
+}
+
+#bibliography-panel li div button {
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+/* 인용하지 않은 문헌 아래의 [목록에 넣기] */
+#bibliography-panel li label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-self: start;
+  margin: 0 0 4px 9px;
+  color: #666;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#bibliography-panel li input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+#bibliography-panel li input:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
+}
+
+/* 방금 넣은 문헌 */
+#bibliography-panel li button.added {
+  background: #e8f0fe;
+}
+
+.bibliography-list p {
+  flex: none;
+  padding: 8px 12px 12px;
+  color: #666;
+  font-size: 13px;
+  white-space: pre-line;
+}
+
+/* 칸이 많으면 칸만 스크롤하고, 미리 보기와 버튼은 늘 보이게 한다. */
+.source-form-content {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 12px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 8px;
+}
+
+.source-row {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 4px 8px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+
+.source-row > label,
+.source-row > span {
+  padding-top: 5px;
+}
+
+.source-row small {
+  color: #b3470a;
+  font-size: 11px;
+}
+
+.source-people {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.source-person {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+
+.source-preview {
+  flex: none;
+  max-height: 25%;
+  padding: 8px 12px;
+  border-top: 1px solid #ddd;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.source-preview p:first-child,
+.source-preview .empty {
+  color: #666;
+  font-size: 13px;
+}
+
+.source-message {
+  flex: none;
+  padding: 0 12px;
+  color: #c5221f;
+  font-size: 13px;
+  white-space: pre-line;
+}
+
+.source-buttons {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 8px 12px 12px;
+}
+
+@media print {
+  #bibliography-panel {
+    display: none;
+  }
 }
 
 /* 묻거나 알리는 창과 설정 창. 도움말 창은 설정 창의 모양을 함께 쓴다. */
@@ -473,7 +895,8 @@ body {
 }
 
 .settings-dialog select,
-.settings-dialog input {
+.settings-dialog input,
+.settings-dialog textarea {
   box-sizing: border-box;
   width: 100%;
   height: 32px;
@@ -485,13 +908,22 @@ body {
   font: inherit;
 }
 
+.settings-dialog textarea {
+  display: block;
+  height: auto;
+  padding: 4px 8px;
+  resize: vertical;
+}
+
 .settings-dialog select:focus,
-.settings-dialog input:focus {
+.settings-dialog input:focus,
+.settings-dialog textarea:focus {
   border-color: #1a73e8;
   outline: none;
 }
 
-.settings-dialog input[aria-invalid='true'] {
+.settings-dialog input[aria-invalid='true'],
+.settings-dialog textarea[aria-invalid='true'] {
   border-color: #c5221f;
 }
 
@@ -515,7 +947,78 @@ body {
   margin-top: 20px;
 }
 
+/* 설정의 갈래 */
+.settings-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  border-bottom: 1px solid #ddd;
+}
+
+.settings-tabs button[role='tab'] {
+  padding: 4px 12px;
+  border-color: transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 4px 4px 0 0;
+}
+
+.settings-tabs button[aria-selected='true'] {
+  border-bottom-color: #1a73e8;
+  color: #1558b0;
+  font-weight: bold;
+}
+
+.settings-dialog button:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
+}
+
+/* 갈래를 바꿔도 창의 크기와 자리가 그대로이게 높이를 정해 두고, 낮은 창에서는 줄인다. */
+.settings-content {
+  flex: 0 1 480px;
+  min-height: 0;
+  /* 초점 표시와 스크롤 막대가 칸에 붙지 않게 한다. */
+  margin: 0 -8px;
+  padding: 16px 8px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 틀이나 미리 보기가 여러 줄이어도 이름은 첫 줄에 맞춘다. */
+.settings-row:has(textarea) {
+  align-items: start;
+}
+
+.settings-row:has(textarea) label {
+  padding-top: 4px;
+}
+
+.template-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 8px;
+}
+
+.settings-dialog .template-fields button {
+  padding: 0 6px;
+  font-size: 13px;
+}
+
+#settings-template-message {
+  /* 미리 보기의 줄 수가 달라져도 아래의 버튼이 되도록 움직이지 않게 한다. */
+  min-height: 3.4em;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.settings-dialog button:disabled {
+  color: #888;
+  cursor: default;
+}
+
 /* 창이 화면보다 길면 제목과 [닫기]는 남기고 가운데 글만 스크롤한다. */
+.tabbed-dialog[open],
 .reading-dialog[open] {
   display: flex;
   flex-direction: column;

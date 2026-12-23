@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core'
 import { getContent, type DocumentContent } from '../editor/documentContent'
 import type { DocumentFile, OpenedFile } from './documentFile'
 import { serializeDocument } from './documentFormat'
+import { isSameDocumentSettings } from './documentSettings'
 import type { RecoveryCopy, RecoverySlot, RecoveryStore } from './recoveryStore'
 
 export interface RecoveryPrompts {
@@ -138,5 +139,5 @@ function keepRecoveryCopy(
 /** 문서, 설정, 파일은 모두 바뀌지 않는 값이므로 같은 것인지만 본다. */
 function isSame(a: Unsaved | null | undefined, b: Unsaved | null): boolean {
   if (!a || !b) return a === b
-  return a.doc === b.doc && a.settings === b.settings && a.file === b.file
+  return a.doc === b.doc && isSameDocumentSettings(a.settings, b.settings) && a.file === b.file
 }

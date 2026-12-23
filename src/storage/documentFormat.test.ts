@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
 import { parseDocument, serializeDocument, upgradeReferences } from './documentFormat'
+import { DEFAULT_DOCUMENT_SETTINGS, type DocumentSettings } from './documentSettings'
 
-const settings: NumberingSettings = { ...DEFAULT_NUMBERING_SETTINGS, labelScheme: 'roman' }
-const document = { type: 'doc', content: [{ type: 'paragraph' }] }
+const numbering: NumberingSettings = { ...DEFAULT_NUMBERING_SETTINGS, labelScheme: 'roman' }
+const settings: DocumentSettings = { ...DEFAULT_DOCUMENT_SETTINGS, numbering }
+const document = { type: 'doc', attrs: { bibliography: [] }, content: [{ type: 'paragraph' }] }
 
 /** 제대로 된 파일에서 일부만 바꾼 글 */
 function fileWith(change: object): string {
@@ -13,8 +15,26 @@ function fileWith(change: object): string {
 describe('문서 파일의 형식', () => {
   it('문서 내용과 설정, 형식 버전을 담고 그대로 읽는다', () => {
     const text = serializeDocument(document, settings)
-    expect(JSON.parse(text)).toEqual({ format: 'example-editor', version: 2, settings, document })
+    expect(JSON.parse(text)).toEqual({
+      format: 'example-editor',
+      version: 3,
+      settings: { ...numbering, ...DEFAULT_DOCUMENT_SETTINGS.bibliography },
+      document,
+    })
     expect(parseDocument(text)).toEqual({ document, settings })
+  })
+
+  it('인용과 목록의 설정도 그대로 읽는다', () => {
+    const bibliography = {
+      citation: { ...DEFAULT_DOCUMENT_SETTINGS.bibliography.citation, sourceJoiner: '; ' },
+      sourceTemplates: { book: '{저자}. {제목}.' },
+    }
+    const text = serializeDocument(document, { numbering, bibliography })
+    expect(parseDocument(text).settings).toEqual({ numbering, bibliography })
+  })
+
+  it('인용과 목록의 설정이 없던 1.3.0의 파일은 그 항목만 기본값으로 읽는다', () => {
+    expect(parseDocument(fileWith({ settings: numbering }))).toEqual({ document, settings })
   })
 
   it('짝이 없는 유니코드 조각도 잃지 않는다', () => {
@@ -30,14 +50,14 @@ describe('문서 파일의 형식', () => {
     ['잘린 파일', serializeDocument(document, settings).slice(0, -5), '문서가 아니거나'],
     ['JSON이지만 객체가 아닌 파일', 'null', '문서가 아니거나'],
     ['다른 프로그램의 파일', '{"version":1}', '문서가 아니거나'],
-    ['더 새로운 버전', fileWith({ version: 3 }), '더 새로운'],
+    ['더 새로운 버전', fileWith({ version: 4 }), '더 새로운'],
     ['버전이 잘못된 파일', fileWith({ version: '1' }), '망가졌습니다'],
   ])('%s은 이유를 알린다', (_name, text, reason) => {
     expect(() => parseDocument(text)).toThrow(reason)
   })
 
   it('설정만 읽을 수 없으면 문서는 읽고 설정은 null이다', () => {
-    const text = fileWith({ settings: { ...settings, labelScheme: 'unknown' } })
+    const text = fileWith({ settings: { ...numbering, labelScheme: 'unknown' } })
     expect(parseDocument(text)).toEqual({ document, settings: null })
   })
 })
@@ -81,6 +101,7 @@ describe('버전 1 파일', () => {
     const { document, settings } = parseDocument(JSON.stringify(versionOne))
     expect(document).toEqual({
       type: 'doc',
+      attrs: { bibliography: [] },
       content: [
         {
           type: 'paragraph',
@@ -101,10 +122,13 @@ describe('버전 1 파일', () => {
       ],
     })
     expect(settings).toEqual({
-      ...versionOne.settings,
-      rangeSymbol: '~',
-      listSeparator: ', ',
-      pairStyle: 'list',
+      ...DEFAULT_DOCUMENT_SETTINGS,
+      numbering: {
+        ...versionOne.settings,
+        rangeSymbol: '~',
+        listSeparator: ', ',
+        pairStyle: 'list',
+      },
     })
   })
 
@@ -114,9 +138,15 @@ describe('버전 1 파일', () => {
     expect(copy).toEqual(versionOne.document)
   })
 
-  it('버전 2 파일의 참조는 바꾸지 않는다', () => {
+  it('버전 2부터는 참조를 바꾸지 않는다', () => {
     const stored = { type: 'reference', attrs: { targetId: 'x' } }
-    expect(parseDocument(serializeDocument(stored, settings)).document).toEqual(stored)
+    for (const version of [2, 3]) {
+      const text = JSON.stringify({
+        ...JSON.parse(serializeDocument(stored, settings)),
+        version,
+      })
+      expect(parseDocument(text).document).toEqual(stored)
+    }
   })
 
   it('참조가 아닌 것과 이미 바뀐 것은 그대로 둔다', () => {
@@ -129,5 +159,21 @@ describe('버전 1 파일', () => {
       null,
     ]
     expect(upgradeReferences(nodes)).toEqual(nodes)
+  })
+})
+
+describe('버전 2 파일', () => {
+  const { attrs: _attrs, ...withoutBibliography } = document
+
+  it('참고문헌이 없는 문서로 읽는다', () => {
+    expect(parseDocument(fileWith({ version: 2, document: withoutBibliography }))).toEqual({
+      document,
+      settings,
+    })
+  })
+
+  it('문서에 모르는 속성이 있으면 버리지 않고 그대로 둔다', () => {
+    const unknown = { ...withoutBibliography, attrs: { memo: '메모' } }
+    expect(parseDocument(fileWith({ version: 2, document: unknown })).document).toEqual(unknown)
   })
 })

@@ -54,11 +54,13 @@ describe('도움말 창', () => {
       '예문 쓰기',
       '참조 넣기',
       '저절로 고쳐지는 조사',
+      '참고문헌과 인용',
       '옮기기와 지우기',
       '글자 모양',
       '줄 번호',
       '저장',
       '한글로 옮기기',
+      '설정',
       '최근에 바뀐 것',
     ])
     expect(content().textContent).not.toContain('`')
@@ -76,6 +78,19 @@ describe('도움말 창', () => {
     expect(text).toContain('Shift+클릭')
     expect(text).toContain('Ctrl+K')
     expect(text).toContain('조용히 빠집니다')
+  })
+
+  it.each([
+    ['참고문헌과 인용', ['Ctrl+Shift+K', 'Ctrl+Enter', '(??)', '[추가]']],
+    ['한글로 옮기기', ['참고문헌 목록이 함께', '[목록에 넣기]']],
+    ['설정', ['본문 인용', '[기본 모양으로]']],
+  ])('"%s"에 꼭 알아야 할 것을 알린다', async (title, texts) => {
+    start('문단|')
+    await openHelp()
+    const section = [...content().querySelectorAll('section')].find(
+      (s) => s.querySelector('h3')!.textContent === title,
+    )!
+    for (const text of texts) expect(section.textContent).toContain(text)
   })
 
   it('"저절로 고쳐지는 조사"에 실제로 맞추는 조사를 모두 짝으로 보여 준다', async () => {
@@ -182,7 +197,7 @@ describe('도움말 창', () => {
     start()
     const listeners = new AbortController()
     const bar = document.createElement('div')
-    const file = createFileBar(bar, test.editor, new MemoryFiles(), listeners.signal)
+    const file = createFileBar(bar, test.editor, new MemoryFiles(), { signal: listeners.signal })
     await openHelp()
     close()
     expect(file.getState().isDirty).toBe(false)

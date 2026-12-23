@@ -1,11 +1,14 @@
 import { Editor } from '@tiptap/core'
 import { Bold } from '@tiptap/extension-bold'
-import { Document } from '@tiptap/extension-document'
 import { Paragraph } from '@tiptap/extension-paragraph'
 import { Text } from '@tiptap/extension-text'
 import { Underline } from '@tiptap/extension-underline'
 import { UndoRedo } from '@tiptap/extensions'
-import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
+import { DEFAULT_DOCUMENT_SETTINGS, type DocumentSettings } from '../storage/documentSettings'
+import { DocumentWithBibliography } from './bibliography'
+import { Citation } from './citation'
+import { CitationDisplay } from './citationDisplay'
+import { CitationPicker } from './citationPicker'
 import { Clipboard } from './clipboard'
 import { DeleteWarning } from './deleteWarning'
 import { ExampleIds } from './exampleIds'
@@ -20,12 +23,12 @@ import { ReferencePicker } from './referencePicker'
 /** 주어진 요소 안에 빈 문서와 주어진 표기 설정으로 시작하는 편집기를 만든다. */
 export function createEditor(
   element: HTMLElement,
-  settings: Readonly<NumberingSettings> = DEFAULT_NUMBERING_SETTINGS,
+  settings: Readonly<DocumentSettings> = DEFAULT_DOCUMENT_SETTINGS,
 ): Editor {
   return new Editor({
     element,
     extensions: [
-      Document,
+      DocumentWithBibliography,
       Paragraph,
       Text,
       Bold,
@@ -36,14 +39,17 @@ export function createEditor(
       SubExample,
       ExampleLineBreak,
       Reference,
+      Citation,
       ExampleIds,
-      ExampleNumbering.configure({ settings }),
+      ExampleNumbering.configure({ settings: settings.numbering }),
+      CitationDisplay.configure({ settings: settings.bibliography }),
       JosaAdjust,
       ExampleKeymap,
       ExampleSelecting,
       Clipboard,
       DeleteWarning,
       ReferencePicker,
+      CitationPicker,
     ],
     // `**글자**`를 굵게로 바꾸는 식의 마크다운 자동 변환을 끈다.
     // 한국어학 논문에서 `*`는 비문 표시이므로 입력한 그대로 남아야 한다.

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { serializeDocument } from '../storage/documentFormat'
+import { DEFAULT_DOCUMENT_SETTINGS } from '../storage/documentSettings'
 import { MemoryFiles } from '../storage/memoryFiles'
 import { MemoryRecovery } from '../storage/memoryRecovery'
-import { DEFAULT_NUMBERING_SETTINGS } from '../numbering/numbering'
 import { createFileBar } from './fileBar'
 import { recoverDocument } from './recoverDocument'
 import { TestEditor } from './testEditor'
@@ -32,7 +32,10 @@ function keep(text: string, fileName: string | null) {
   const content = [{ type: 'paragraph', content: [{ type: 'text', text }] }]
   const savedAt = new Date(2020, 0, 2)
   memory.copies.set(text, {
-    text: serializeDocument({ type: 'doc', content }, DEFAULT_NUMBERING_SETTINGS),
+    text: serializeDocument(
+      { type: 'doc', attrs: { bibliography: [] }, content },
+      DEFAULT_DOCUMENT_SETTINGS,
+    ),
     file: fileName && { ref: { name: fileName }, text: '', savedAt },
     keptAt: new Date(2020, 0, 2, 15, 4),
   })
@@ -41,7 +44,7 @@ function keep(text: string, fileName: string | null) {
 const start = () =>
   recoverDocument(
     test.editor,
-    createFileBar(bar, test.editor, files, listeners.signal),
+    createFileBar(bar, test.editor, files, { signal: listeners.signal }),
     memory.openTab().store,
     [bar, test.element],
   )

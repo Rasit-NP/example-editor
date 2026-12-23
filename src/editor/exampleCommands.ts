@@ -9,6 +9,7 @@ import {
   type Transaction,
 } from '@tiptap/pm/state'
 import { ReplaceAroundStep } from '@tiptap/pm/transform'
+import type { EditorView } from '@tiptap/pm/view'
 import { createId } from './exampleIds'
 
 /** 예문 안의 커서 위치 */
@@ -59,6 +60,13 @@ function isEmptyParagraph(node: ProseMirrorNode | null | undefined): boolean {
 /** 바로 전에 입력한 글과 따로 실행 취소되게 한다. */
 export function startAction(state: EditorState): Transaction {
   return closeHistory(state.tr)
+}
+
+/** `startAction`으로 만든 편집을 적용하고, 뒤의 입력과도 따로 실행 취소되게 한다. */
+export function dispatchAlone(view: EditorView, tr: Transaction) {
+  if (!tr.docChanged) return
+  view.dispatch(tr)
+  view.dispatch(closeHistory(view.state.tr))
 }
 
 function createSubExample(state: EditorState): ProseMirrorNode {

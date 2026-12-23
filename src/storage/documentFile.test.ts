@@ -1,5 +1,7 @@
 import { undoDepth } from '@tiptap/pm/history'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Source } from '../bibliography/source'
+import { putSource, removeSource } from '../editor/bibliography'
 import {
   getNumberingSettings,
   onNumberingSettingsChange,
@@ -9,6 +11,7 @@ import { TestEditor } from '../editor/testEditor'
 import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
 import { createDocumentFile, type DocumentFile } from './documentFile'
 import { serializeDocument } from './documentFormat'
+import { DEFAULT_DOCUMENT_SETTINGS } from './documentSettings'
 import { MemoryFiles } from './memoryFiles'
 
 const LINES = [
@@ -20,6 +23,10 @@ const LINES = [
   '',
 ]
 const custom: NumberingSettings = { ...DEFAULT_NUMBERING_SETTINGS, labelScheme: 'roman' }
+const customSettings = { ...DEFAULT_DOCUMENT_SETTINGS, numbering: custom }
+
+/** 문헌이 없는 문서의 속성 */
+const attrs = { bibliography: [] }
 
 const opened: TestEditor[] = []
 let files: MemoryFiles
@@ -443,17 +450,48 @@ describe('열기', () => {
     ['빈 파일', '', '비어 있습니다'],
     ...(
       [
-        ['모르는 요소', { type: 'doc', content: [{ type: 'table' }] }],
-        ['모르는 서식', { type: 'doc', content: [paragraph({ ...text, marks: [{ type: 'em' }] })] }],
-        ['모르는 속성', { type: 'doc', content: [{ ...paragraph(text), attrs: { align: 'left' } }] }],
-        ['자리가 잘못된 요소', { type: 'doc', content: [paragraph({ type: 'hardBreak' })] }],
-        ['빈 문서', { type: 'doc' }],
+        ['모르는 요소', { type: 'doc', attrs, content: [{ type: 'table' }] }],
+        [
+          '모르는 서식',
+          { type: 'doc', attrs, content: [paragraph({ ...text, marks: [{ type: 'em' }] })] },
+        ],
+        [
+          '모르는 속성',
+          { type: 'doc', attrs, content: [{ ...paragraph(text), attrs: { align: 'left' } }] },
+        ],
+        ['자리가 잘못된 요소', { type: 'doc', attrs, content: [paragraph({ type: 'hardBreak' })] }],
+        ['빈 문서', { type: 'doc', attrs }],
+        ['참고문헌이 없는 문서', { type: 'doc', content: [paragraph(text)] }],
+        [
+          '망가진 참고문헌',
+          {
+            type: 'doc',
+            attrs: { bibliography: [{ id: 'a', type: 'book', title: '제목' }] },
+            content: [paragraph(text)],
+          },
+        ],
+        [
+          '망가진 인용',
+          {
+            type: 'doc',
+            attrs,
+            content: [paragraph({ type: 'citation', attrs: { cited: ['a'], style: 'narrative' } })],
+          },
+        ],
+        [
+          '모르는 모양의 인용',
+          {
+            type: 'doc',
+            attrs,
+            content: [paragraph({ type: 'citation', attrs: { cited: [], style: 'footnote' } })],
+          },
+        ],
         ['문서가 아닌 요소', paragraph(text)],
         ['없는 내용', null],
       ] as [string, object][]
     ).map(([name, document]): [string, string, string] => [
       name,
-      serializeDocument(document, custom),
+      serializeDocument(document, customSettings),
       '읽을 수 없는 내용',
     ]),
   ]
@@ -480,9 +518,10 @@ describe('열기', () => {
     const reference = { type: 'reference', attrs: { targetIds: ['a'] } }
     const document = {
       type: 'doc',
+      attrs,
       content: [paragraph(reference), example('a', '하나'), example('a', '둘'), example(null, '셋')],
     }
-    files.contents.set('겹친 파일.yemun', serializeDocument(document, custom))
+    files.contents.set('겹친 파일.yemun', serializeDocument(document, customSettings))
     const { test, file } = start()
     await openFile(file, '겹친 파일.yemun')
     expect(textOf(test)).toEqual(['[(1)]', '(1) 하나', '(2) 둘', '(3) 셋'])
@@ -513,6 +552,7 @@ describe('조사 자동 맞춤', () => {
     const subExample = (id: string) => ({ type: 'subExample', attrs: { id } })
     const document = {
       type: 'doc',
+      attrs,
       content: [
         paragraph(
           reference('a'),
@@ -527,7 +567,7 @@ describe('조사 자동 맞춤', () => {
         },
       ],
     }
-    return serializeDocument(document, custom)
+    return serializeDocument(document, customSettings)
   }
 
   it('파일을 열 때 틀린 조사를 고치고, 알리지 않고 저장하지 않은 변경으로 표시한다', async () => {
@@ -602,7 +642,7 @@ describe('묶음·범위 참조와 버전 1 파일', () => {
   }
   const versionOneLines = ['[(1)]은 [(2나)] [(??)]', '(1) 하나/[(2)]', '(2) ', '가. 첫째', '나. 둘째']
 
-  it('버전 1 파일을 그대로 열고, 저장하면 버전 2로 쓰고 다시 열어도 같다', async () => {
+  it('버전 1 파일을 그대로 열고, 저장하면 버전 3으로 쓰고 다시 열어도 같다', async () => {
     files.contents.set('옛 파일.yemun', versionOneFile())
     const { test, file } = start()
     await openFile(file, '옛 파일.yemun')
@@ -613,7 +653,8 @@ describe('묶음·범위 참조와 버전 1 파일', () => {
 
     await file.save()
     const saved = JSON.parse(files.contents.get('옛 파일.yemun')!)
-    expect(saved.version).toBe(2)
+    expect(saved.version).toBe(3)
+    expect(saved.document.attrs).toEqual({ bibliography: [] })
     expect(saved.document.content[0].content[0].attrs).toEqual({ targetIds: ['x'] })
     expect(await linesIn('옛 파일.yemun')).toEqual(versionOneLines)
   })
@@ -623,6 +664,30 @@ describe('묶음·범위 참조와 버전 1 파일', () => {
     file.restore(versionOneFile(), null)
     expect(textOf(test)).toEqual(versionOneLines)
     expect(file.getState().isDirty).toBe(true)
+  })
+
+  it('인용은 저장하고 다시 열거나 복구해도 그대로이고, 지운 문헌은 저장 전에 되돌릴 수 있다', async () => {
+    const book = (id: string, name: string, year: string): Source => {
+      return { id, type: 'book', authors: [{ name, given: '' }], year, title: '제목' }
+    }
+    const first = start('|', '(1) 하나')
+    putSource(first.test.editor, book('kim', '김철수', '2010'))
+    putSource(first.test.editor, book('lee', '이영희', '2015'))
+    first.test.cite(['kim', 'lee:7'], 'parenthetical')
+    removeSource(first.test.editor, 'lee')
+    expect(textOf(first.test)[0]).toBe('[(김철수 2010)]')
+    await saveAs(first.file, '지운 인용.yemun')
+    expect(await linesIn('지운 인용.yemun')).toEqual(['[(김철수 2010)]', '(1) 하나'])
+    expect(JSON.parse(files.contents.get('지운 인용.yemun')!).version).toBe(3)
+
+    first.test.undo()
+    expect(textOf(first.test)[0]).toBe('[(김철수 2010, 이영희 2015: 7)]')
+    await saveAs(first.file, '인용.yemun')
+    expect(await linesIn('인용.yemun')).toEqual(['[(김철수 2010, 이영희 2015: 7)]', '(1) 하나'])
+
+    const recovered = start()
+    recovered.file.restore(files.contents.get('인용.yemun')!, null)
+    expect(textOf(recovered.test)[0]).toBe('[(김철수 2010, 이영희 2015: 7)]')
   })
 
   it('묶음·범위 참조와 그 설정을 저장하고 다시 열어도 그대로다', async () => {
