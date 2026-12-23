@@ -464,6 +464,12 @@ body {
   vertical-align: middle;
 }
 
+.citation-styles small {
+  margin-left: auto;
+  color: #666;
+  font-size: 12px;
+}
+
 .citation-popup button {
   flex: none;
   padding: 1px 10px;
@@ -481,7 +487,6 @@ body {
 }
 
 .citation-popup button.primary {
-  margin-left: auto;
   padding: 3px 16px;
   border-color: #1a73e8;
   background: #1a73e8;

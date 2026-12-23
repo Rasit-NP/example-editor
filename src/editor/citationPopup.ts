@@ -81,7 +81,11 @@ export function createCitationPopup(options: PopupOptions): CitationPopup {
   }
   const submit = createButton(initial ? '고치기' : '넣기', () => choose())
   submit.className = 'primary'
-  styles.append(submit)
+  const keepHint = document.createElement('small')
+  keepHint.id = 'citation-keep-hint'
+  keepHint.textContent = 'Ctrl+Enter로 여러 문헌 담기'
+  input.setAttribute('aria-describedby', keepHint.id)
+  styles.append(keepHint, submit)
 
   const message = document.createElement('p')
   message.setAttribute('role', 'status')
@@ -231,14 +235,16 @@ export function createCitationPopup(options: PopupOptions): CitationPopup {
     }
   }
 
-  /** Ctrl+Enter: 지금 것을 고른 것에 담고, 다른 문헌을 찾게 검색 칸을 비운다. */
-  const keepCandidate = () => {
-    if (!canChoose()) return
+  /** Ctrl+Enter: 지금 문헌을 담거나, 이미 담은 것이면 뺀다. 다른 문헌을 찾게 검색 칸을 비운다. */
+  const toggleKept = () => {
     const current = active
-    kept = picked()
+    if (!current) return
+    kept = kept.includes(current) ? kept.filter((one) => one !== current) : [...kept, current]
     input.value = query = ''
     applyQuery()
     active = current
+    // 모두 뺐으면 처음 열었을 때처럼 지금 문헌 하나를 고른 것으로 본다.
+    if (kept.length === 0) candidate = current
     render('center')
   }
 
@@ -266,10 +272,13 @@ export function createCitationPopup(options: PopupOptions): CitationPopup {
     else if (event.key === 'Enter') {
       // 버튼에서는 그 버튼을 누른 것이다.
       if (event.target instanceof HTMLButtonElement) return
-      if (event.ctrlKey) {
-        keepCandidate()
+      if (!event.ctrlKey) choose()
+      // 누르고 있으면 담았다 뺐다 하지 않게 한 번만 받는다.
+      else if (!event.repeat) {
+        // 쪽수를 쓰다가 누르면 쓰던 문헌이 빠지지 않게, 담지 않은 것이 있을 때만 담는다.
+        if (event.target === input || (candidate && !kept.includes(candidate))) toggleKept()
         input.focus({ preventScroll: true })
-      } else choose()
+      }
     } else if (event.target === input && !event.ctrlKey && event.key === 'ArrowUp') {
       move(-1, event.shiftKey)
     } else if (event.target === input && !event.ctrlKey && event.key === 'ArrowDown') {

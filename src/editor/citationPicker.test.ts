@@ -324,6 +324,114 @@ describe('여러 문헌', () => {
   })
 })
 
+describe('담은 문헌이 있을 때', () => {
+  /** 김철수(2012)를 담은 채로 연다. */
+  function keepOne() {
+    open('|')
+    openPicker()
+    search('어순')
+    press('Enter', CTRL)
+  }
+
+  /** 미리 보기에 보인 그대로 들어가는지 본다. */
+  function expectInserted(insert: () => void, text: string) {
+    expect(status()).toBe(`이렇게 보입니다: ${text}`)
+    insert()
+    expect(firstLine()).toBe(`[${text}]|`)
+  }
+
+  it('검색 칸에 글이 있으면 Enter로 지금 문헌을 마지막에 더해 넣는다', () => {
+    keepOne()
+    search('영희')
+    expectInserted(() => press('Enter'), '김철수(2012), 이영희(2015)')
+  })
+
+  it.each([
+    ['담은 다음 바로', () => {}],
+    [
+      '찾다가 검색 칸을 비우고',
+      () => {
+        search('영희')
+        search('')
+      },
+    ],
+  ])('%s Enter를 누르면 첫 항목이 끼어들지 않고 담은 것만 들어간다', (_name, prepare) => {
+    keepOne()
+    prepare()
+    expect(options().filter((option) => option.startsWith('>'))).toEqual(['>김철수(2012), 『어순』.'])
+    expectInserted(() => press('Enter'), '김철수(2012)')
+  })
+
+  it('검색 칸이 비어 있어도 ↑, ↓로 옮긴 것은 더해 넣는다', () => {
+    keepOne()
+    press('ArrowDown')
+    expectInserted(() => press('Enter'), '김철수(2012), 박민수(2018)')
+  })
+
+  it('맞는 문헌이 없는 검색어면 담은 것도 넣지 않는다', () => {
+    keepOne()
+    search('없는 말')
+    press('Enter')
+    expect(popup()).not.toBeNull()
+    expect(firstLine()).toBe('|')
+    press('Escape')
+  })
+
+  it('클릭하면 그 문헌을 더해 넣는다', () => {
+    keepOne()
+    click(rows()[3]!)
+    expect(firstLine()).toBe('[김철수(2012), 이영희(2015)]|')
+  })
+
+  it.each([
+    ['Enter', () => press('Enter')],
+    ['클릭', () => click(rows()[0]!)],
+  ])('이미 담은 문헌에서 %s해도 두 번 들어가지 않는다', (_name, insert) => {
+    keepOne()
+    search('어순')
+    expectInserted(insert, '김철수(2012)')
+  })
+
+  it('담은 문헌에서 Ctrl+Enter를 다시 누르면 빠지고, 누르고 있으면 한 번만 바뀐다', () => {
+    keepOne()
+    search('영희')
+    press('Enter', CTRL)
+    press('Enter', { ...CTRL, repeat: true })
+    expect(picked()).toEqual(['김철수(2012), 『어순』.', '이영희(2015), 『조사』.'])
+    search('어순')
+    press('Enter', CTRL)
+    expect(input().value).toBe('')
+    expect(picked()).toEqual(['이영희(2015), 『조사』.'])
+    expectInserted(() => press('Enter'), '이영희(2015)')
+  })
+
+  it('하나만 담았다가 빼면 담기 전처럼 지금 문헌 하나만 고른 것이 된다', () => {
+    keepOne()
+    press('Enter', CTRL)
+    expect(options().filter((option) => option.startsWith('>'))).toEqual(['>김철수(2012), 『어순』.'])
+    expect(status()).toBe('이렇게 보입니다: 김철수(2012)')
+    search('영희')
+    expectInserted(() => press('Enter'), '이영희(2015)')
+  })
+
+  it('쪽수 칸에서 Ctrl+Enter를 눌러도 쓰던 문헌이 빠지지 않는다', () => {
+    keepOne()
+    pageFields()[0]!.focus()
+    write(pageFields()[0]!, '35')
+    press('Enter', CTRL)
+    expect(document.activeElement).toBe(input())
+    expectInserted(() => press('Enter'), '김철수(2012: 35)')
+  })
+
+  it('담는 방법을 목록 안에 알린다', () => {
+    open('|')
+    openPicker()
+    const hint = document.getElementById(input().getAttribute('aria-describedby')!)
+    expect(hint?.textContent).toBe('Ctrl+Enter로 여러 문헌 담기')
+    press('Escape')
+  })
+})
+
 describe('넣은 인용 고치기', () => {
   it('가리키던 것과 쪽수, 모양을 고른 채로 열고, 고친 것이 없으면 기록하지 않는다', () => {
     open('|')
