@@ -641,15 +641,14 @@ body {
 }
 
 #bibliography-panel li {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 54px;
   gap: 0 4px;
   align-items: flex-start;
 }
 
 /* 논문의 참고문헌처럼 둘째 줄부터 들여 쓴다. */
 #bibliography-panel li button[data-id] {
-  flex: 1;
   min-width: 0;
   padding: 4px 8px 4px 24px;
   border-color: transparent;
@@ -674,7 +673,6 @@ body {
   flex: none;
   flex-direction: column;
   align-items: center;
-  width: 54px;
   padding: 4px 0;
 }
 
@@ -688,7 +686,8 @@ body {
   display: flex;
   gap: 4px;
   align-items: center;
-  margin: 0 0 4px 24px;
+  justify-self: start;
+  margin: 0 0 4px 9px;
   color: #666;
   font-size: 12px;
   cursor: pointer;
@@ -957,7 +956,6 @@ body {
 }
 
 .settings-tabs button[role='tab'] {
-  margin-bottom: -1px;
   padding: 4px 12px;
   border-color: transparent;
   border-bottom: 2px solid transparent;
@@ -977,7 +975,7 @@ body {
 
 /* 갈래를 바꿔도 창의 크기와 자리가 그대로이게 높이를 정해 두고, 낮은 창에서는 줄인다. */
 .settings-content {
-  flex: 0 1 560px;
+  flex: 0 1 480px;
   min-height: 0;
   /* 초점 표시와 스크롤 막대가 칸에 붙지 않게 한다. */
   margin: 0 -8px;
