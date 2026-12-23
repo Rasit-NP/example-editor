@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core'
+import { getCitableSources } from './citationDisplay'
 import { getNumbering } from './exampleNumbering'
 import { findLineCenters } from './lineCenters'
 
@@ -24,6 +25,7 @@ export function createLineNumbers(editor: Editor, isShown: boolean): LineNumbers
   let lines: readonly number[] = []
   let frame: number | undefined
   let numbering = getNumbering(editor.state)
+  let citable = getCitableSources(editor.state)
 
   // 긴 문서에서 글을 쓸 때마다 번호 수천 개를 옮기면 느리다. 보이는 곳과 그 위아래로 화면 하나만큼만 그린다.
   const draw = () => {
@@ -53,10 +55,13 @@ export function createLineNumbers(editor: Editor, isShown: boolean): LineNumbers
     })
   }
   // 글, 예문의 자리, 표기 설정이 바뀌면 번호와 기호도 새로 계산된다. 커서만 옮긴 것은 세지 않는다.
+  // 문헌만 바뀌면 번호는 그대로지만, 인용의 글자가 달라져서 줄이 달라질 수 있다.
   const onTransaction = () => {
-    const next = getNumbering(editor.state)
-    if (next === numbering) return
-    numbering = next
+    const nextNumbering = getNumbering(editor.state)
+    const nextCitable = getCitableSources(editor.state)
+    if (nextNumbering === numbering && nextCitable === citable) return
+    numbering = nextNumbering
+    citable = nextCitable
     requestUpdate()
   }
   // 창의 폭이나 글꼴이 바뀌어 줄이 달라지면 편집 영역의 크기도 달라진다. 처음 켤 때도 여기서 센다.

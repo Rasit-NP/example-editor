@@ -2,9 +2,11 @@ import { Extension } from '@tiptap/core'
 import type { Mark, Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
+import type { CitableSources } from '../bibliography/citation'
 import { toHangulText } from '../export/hangulText'
 import type { Numbering, ReferenceSettings } from '../numbering/numbering'
 import { upgradeReferences } from '../storage/documentFormat'
+import { getCitableSources } from './citationDisplay'
 import { afterComposition } from './composition'
 import { dispatchAlone, startAction } from './exampleCommands'
 import { getNumbering, getNumberingSettings } from './exampleNumbering'
@@ -51,7 +53,13 @@ function handleCopy(view: EditorView, event: ClipboardEvent): boolean {
   const content = readSelectedContent(state.doc, state.selection)
   if (!content) return true
 
-  writeClipboard(data, content.nodes, getNumbering(state), getNumberingSettings(state))
+  writeClipboard(
+    data,
+    content.nodes,
+    getNumbering(state),
+    getNumberingSettings(state),
+    getCitableSources(state),
+  )
 
   if (event.type === 'cut' && view.editable) {
     const tr = startAction(state)
@@ -128,7 +136,8 @@ function handleDrop(view: EditorView, event: DragEvent): boolean {
 }
 
 /**
- * 한글에 붙일 글을 일반 텍스트와 HTML로 담는다. 번호, 기호, 참조는 `numbering`과 `settings`의 글자로 들어간다.
+ * 한글에 붙일 글을 일반 텍스트와 HTML로 담는다. 번호, 기호, 참조는 `numbering`과 `settings`의
+ * 글자로, 인용은 `citable`의 글자로 들어간다.
  * 이 편집기에 붙이면 글자가 아니라 원래 내용을 되살린다.
  */
 export function writeClipboard(
@@ -136,8 +145,9 @@ export function writeClipboard(
   nodes: readonly ProseMirrorNode[],
   numbering: Numbering,
   settings: Readonly<ReferenceSettings>,
+  citable: CitableSources,
 ) {
-  const { text, html } = toHangulText(nodes, numbering, settings)
+  const { text, html } = toHangulText(nodes, numbering, settings, citable)
   data.clearData()
   data.setData('text/html', writeContent(nodes) + html)
   data.setData('text/plain', text)

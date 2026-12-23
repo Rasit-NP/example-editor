@@ -14,9 +14,15 @@ const SENTENCE_END = /[.?!]$/
 /**
  * 문헌을 참고문헌 목록에 보이는 모양으로 만든다 (SPEC F17).
  * 비운 칸은 앞뒤의 문장 부호와 함께 빠진다. 쓰는 중이라 꼭 필요한 칸이 비어 있어도 된다.
+ * `yearLabel`은 저자와 연도가 같은 문헌을 구별하려고 연도 뒤에 붙이는 글자다(`citation.ts`).
  */
-export function formatSource(type: SourceType, allValues: SourceValues): TextRun[] {
-  const values = pickValues(type, allValues)
+export function formatSource(
+  type: SourceType,
+  allValues: SourceValues,
+  yearLabel = '',
+): TextRun[] {
+  const picked = pickValues(type, allValues)
+  const values = picked.year ? { ...picked, year: picked.year + yearLabel } : picked
   return mergeRuns(SOURCE_TYPES[type].isForeign ? formatForeign(type, values) : formatDomestic(type, values))
 }
 

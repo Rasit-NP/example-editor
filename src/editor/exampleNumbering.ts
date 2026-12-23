@@ -97,7 +97,7 @@ export function getBrokenReferences(state: EditorState): readonly number[] {
   return numberingKey.getState(state)?.brokenReferences ?? []
 }
 
-/** 예문, 하위 예문, 참조의 decoration에서 그 자리에 표시할 글자를 찾는다. */
+/** 예문, 하위 예문, 참조, 인용의 decoration에서 그 자리에 표시할 글자를 찾는다. */
 export function getDisplayText(decorations: readonly Decoration[]): string {
   for (const { spec } of decorations) {
     if (typeof spec.displayText === 'string') return spec.displayText
@@ -105,8 +105,8 @@ export function getDisplayText(decorations: readonly Decoration[]): string {
   return ''
 }
 
-/** 참조의 decoration을 보고 대상이 없는 오류 참조인지 가린다. */
-export function isBrokenReference(decorations: readonly Decoration[]): boolean {
+/** 참조나 인용의 decoration을 보고 가리키는 것이 없는 오류인지 가린다. */
+export function isBroken(decorations: readonly Decoration[]): boolean {
   return decorations.some(({ spec }) => spec.broken === true)
 }
 

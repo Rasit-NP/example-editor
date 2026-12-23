@@ -6,6 +6,9 @@ import { Underline } from '@tiptap/extension-underline'
 import { UndoRedo } from '@tiptap/extensions'
 import { DEFAULT_NUMBERING_SETTINGS, type NumberingSettings } from '../numbering/numbering'
 import { DocumentWithBibliography } from './bibliography'
+import { Citation } from './citation'
+import { CitationDisplay } from './citationDisplay'
+import { CitationPicker } from './citationPicker'
 import { Clipboard } from './clipboard'
 import { DeleteWarning } from './deleteWarning'
 import { ExampleIds } from './exampleIds'
@@ -36,14 +39,17 @@ export function createEditor(
       SubExample,
       ExampleLineBreak,
       Reference,
+      Citation,
       ExampleIds,
       ExampleNumbering.configure({ settings }),
+      CitationDisplay,
       JosaAdjust,
       ExampleKeymap,
       ExampleSelecting,
       Clipboard,
       DeleteWarning,
       ReferencePicker,
+      CitationPicker,
     ],
     // `**글자**`를 굵게로 바꾸는 식의 마크다운 자동 변환을 끈다.
     // 한국어학 논문에서 `*`는 비문 표시이므로 입력한 그대로 남아야 한다.

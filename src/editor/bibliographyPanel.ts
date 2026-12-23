@@ -11,7 +11,12 @@ import {
   putSource,
   removeSource,
 } from './bibliography'
+import { findCitationsOf, getCitableSources, getCitedIds } from './citationDisplay'
+import { insertCitation } from './citationPicker'
+import { finishComposition } from './composition'
 import { openConfirmDialog } from './confirmDialog'
+import { explainRemoval } from './deleteWarning'
+import { blockNativeUndo, isUndoOrRedo } from './nativeUndo'
 import { createSourceForm, renderRuns, type SourceForm } from './sourceForm'
 
 export interface BibliographyPanel {
@@ -26,7 +31,7 @@ export interface BibliographyPanel {
 
 const EMPTY_HINT = '아직 넣은 문헌이 없습니다. [추가]를 눌러 넣어 주세요.'
 const NO_MATCH_HINT = '맞는 문헌이 없습니다.'
-const LIST_HINT = '문헌을 누르면 고치거나 지울 수 있습니다.'
+const LIST_HINT = '문헌을 누르면 고치거나 지울 수 있습니다. [인용]을 누르면 본문에 넣습니다.'
 const REMOVED_NOTICE = '문헌을 지웠습니다. Ctrl+Z를 누르면 되돌아옵니다.'
 
 /**
@@ -41,6 +46,7 @@ export function createBibliographyPanel(
   let isShown = isInitiallyShown
   let documentKey = getDocumentKey(editor.state)
   let sources = getSources(editor.state)
+  let citable = getCitableSources(editor.state)
   /** 지금 채우고 있는 칸. 없으면 목록을 보여 준다. */
   let form: SourceForm | null = null
   /** 고치고 있는 문헌의 id. 새로 넣는 중이면 null이다. */
@@ -74,14 +80,15 @@ export function createBibliographyPanel(
   listView.append(search, list, hint)
   element.append(header, listView)
 
-  const items = () => [...list.querySelectorAll('button')]
+  const items = () => [...list.querySelectorAll<HTMLButtonElement>('button[data-id]')]
   const findItem = (id: string) => items().find(({ dataset }) => dataset.id === id)
 
   const renderList = (notice?: string) => {
     const { scrollTop } = list
     const focusedId = document.activeElement?.closest<HTMLElement>('[data-id]')?.dataset.id
-    const visible = filterSources(sortSources(sources), search.value)
-    list.replaceChildren(...visible.map(createItem))
+    const visible = filterSources(sortSources(sources), search.value, citable.yearLabels)
+    const citedIds = getCitedIds(editor.state)
+    list.replaceChildren(...visible.map((source) => createItem(source, citedIds.has(source.id))))
     list.hidden = visible.length === 0
     list.scrollTop = scrollTop
     if (focusedId) (findItem(focusedId) ?? addButton).focus({ preventScroll: true })
@@ -90,13 +97,28 @@ export function createBibliographyPanel(
     hint.textContent = notice ?? status
   }
 
-  const createItem = (source: Source): HTMLElement => {
+  const createItem = (source: Source, isCited: boolean): HTMLElement => {
     const item = document.createElement('li')
     const button = createButton('', '고치거나 지우기')
     button.dataset.id = source.id
-    button.append(...renderRuns(formatSource(source.type, source)))
-    button.addEventListener('click', () => openForm(source))
-    item.append(button)
+    const yearLabel = citable.yearLabels.get(source.id)
+    button.append(...renderRuns(formatSource(source.type, source, yearLabel)))
+    button.addEventListener('click', () => {
+      openForm(source)
+      form?.focus()
+    })
+    const cite = createButton('인용', '본문의 커서 자리에 인용 넣기')
+    cite.addEventListener('click', () => {
+      void finishComposition(editor.view).then(() => insertCitation(editor.view, source.id))
+    })
+    const side = document.createElement('div')
+    side.append(cite)
+    if (!isCited) {
+      const mark = document.createElement('small')
+      mark.textContent = '인용 안 함'
+      side.append(mark)
+    }
+    item.append(button, side)
     return item
   }
 
@@ -151,9 +173,27 @@ export function createBibliographyPanel(
     } else item?.focus()
   }
 
+  /** 인용 중인 문헌이면 먼저 묻는다. 지우지 않으면 쓰던 칸으로 돌아간다. */
   const remove = () => {
     const id = editingId
     if (id === null) return
+    const citations = findCitationsOf(editor.state, id)
+    if (citations.length === 0) {
+      removeNow(id)
+      return
+    }
+    openConfirmDialog({
+      label: '문헌 지우기',
+      message: `지우려는 문헌을 인용한 곳이 ${citations.length}군데 있습니다. ${explainRemoval('인용', citations)}`,
+      confirmLabel: '지우기',
+      onClose: (confirmed) => {
+        if (confirmed) removeNow(id)
+        else form?.focus()
+      },
+    })
+  }
+
+  const removeNow = (id: string) => {
     const index = items().findIndex(({ dataset }) => dataset.id === id)
     closeForm()
     removeSource(editor, id)
@@ -204,18 +244,21 @@ export function createBibliographyPanel(
     }
   }
 
-  /** 문서의 문헌이 바뀌었으면 목록을 다시 보여 준다. */
+  /** 문서의 문헌이나, 인용한 문헌이 바뀌었으면 목록을 다시 보여 준다. */
   const update = () => {
     const nextKey = getDocumentKey(editor.state)
     const nextSources = getSources(editor.state)
+    const nextCitable = getCitableSources(editor.state)
     const isReplaced = nextKey !== documentKey
-    if (!isReplaced && nextSources === sources) return
+    const isEdited = nextSources !== sources
+    if (!isReplaced && !isEdited && nextCitable === citable) return
     documentKey = nextKey
     sources = nextSources
+    citable = nextCitable
     if (isReplaced) {
       search.value = ''
       closeForm()
-    } else if (editingId !== null && form && !form.isChanged()) {
+    } else if (isEdited && editingId !== null && form && !form.isChanged()) {
       // 칸을 열어 둔 채 본문에서 실행 취소했다. 고친 것이 없으면 되돌아온 내용을 보여 준다.
       const source = sources.find(({ id }) => id === editingId)
       if (source) openForm(source)
@@ -228,7 +271,6 @@ export function createBibliographyPanel(
     openForm(null)
     form?.focus()
   })
-  list.addEventListener('click', () => form?.focus())
   closeButton.addEventListener('click', () => void toggle())
   search.addEventListener('input', () => renderList())
 
@@ -253,12 +295,7 @@ export function createBibliographyPanel(
       void cancelForm()
     } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !form) moveFocus(event)
   })
-  // Chrome은 초점이 칸에 있어도 실행 취소로 본문의 글을 되돌린다. 오른쪽 단추 메뉴로 할 때도 막는다.
-  element.addEventListener('beforeinput', (event) => {
-    if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
-      event.preventDefault()
-    }
-  })
+  blockNativeUndo(element)
 
   /** 찾기 칸과 목록의 문헌 사이를 ↑, ↓로 옮겨 다닌다. */
   const moveFocus = (event: KeyboardEvent) => {
@@ -290,11 +327,6 @@ export function createBibliographyPanel(
     onToggle: (listener) => toggleListeners.add(listener),
     confirmOpen: () => confirmDiscard('다른 파일을 열면'),
   }
-}
-
-/** 한글 입력 상태에서는 `key`가 달라지므로 자판의 위치로 본다. */
-function isUndoOrRedo({ code, ctrlKey, altKey, metaKey }: KeyboardEvent): boolean {
-  return ctrlKey && !altKey && !metaKey && (code === 'KeyZ' || code === 'KeyY')
 }
 
 function createButton(label: string, title: string): HTMLButtonElement {

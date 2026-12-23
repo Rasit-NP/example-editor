@@ -69,7 +69,8 @@ export interface ResolvedReference {
   text: string
 }
 
-const BROKEN_REFERENCE_TEXT = '(??)'
+/** 가리키는 것이 모두 사라진 참조나 인용이 보일 글자 */
+export const BROKEN_REFERENCE_TEXT = '(??)'
 
 /** 문서 순서대로 받은 예문 목록에 번호와 기호를 매긴다. id는 모두 서로 달라야 한다. */
 export function computeNumbering(

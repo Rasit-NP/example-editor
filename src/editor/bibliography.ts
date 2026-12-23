@@ -51,7 +51,12 @@ export const DocumentWithBibliography = Document.extend({
 
 /** 문서의 문헌. 넣은 순서대로다. 바뀌지 않았으면 늘 같은 배열이다. */
 export function getSources(state: EditorState): readonly Source[] {
-  return state.doc.attrs[ATTRIBUTE]
+  return readSources(state.doc)
+}
+
+/** `getSources`와 같다. 편집기의 상태 없이 문서에서 바로 읽는다. */
+export function readSources(doc: ProseMirrorNode): readonly Source[] {
+  return doc.attrs[ATTRIBUTE]
 }
 
 /** 지금 문서를 가리키는 표시. 파일을 열거나 복구해서 문서가 통째로 바뀌면 달라진다. */
@@ -96,7 +101,7 @@ function keepCursor(tr: Transaction, { selection, storedMarks }: EditorState): T
 export function renewSourceIds(doc: ProseMirrorNode): { doc: ProseMirrorNode; count: number } {
   const seen = new Set<string>()
   let count = 0
-  const sources = (doc.attrs[ATTRIBUTE] as readonly Source[]).map((source) => {
+  const sources = readSources(doc).map((source) => {
     const isUnique = source.id !== '' && !seen.has(source.id)
     seen.add(source.id)
     if (isUnique) return source

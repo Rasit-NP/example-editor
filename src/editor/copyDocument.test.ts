@@ -2,6 +2,7 @@ import { undoDepth } from '@tiptap/pm/history'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocumentFile } from '../storage/documentFile'
 import { MemoryFiles } from '../storage/memoryFiles'
+import { putSource } from './bibliography'
 import { TestClipboard, TestEditor } from './testEditor'
 import { createToolbar } from './toolbar'
 
@@ -115,6 +116,34 @@ describe('[전체 복사]', () => {
     await answer('그대로 복사')
     expect(copied?.getData('text/plain')).toBe('(??), (??)\r\n\t(1)\t하나')
     expect(status()).toBe('복사했습니다')
+  })
+
+  it.each([
+    ['인용만', '|', '오류 인용이 1개 있습니다'],
+    ['참조와 인용이', '[(9)]|', '오류 참조와 인용이 2개 있습니다'],
+  ])('%s 오류여도 알린다', async (_name, line, question) => {
+    open(line)
+    test.cite('없는 문헌')
+    await copyAll()
+    expect(test.question()).toContain(question)
+    await answer('그대로 복사')
+    expect(copied?.getData('text/plain')).toContain('(??)')
+  })
+
+  it('인용을 화면에 보이는 글자로 담고, 고칠 것이 없으면 묻지 않는다', async () => {
+    open('|', '(1) 하나')
+    const authors = [{ name: '김철수', given: '' }]
+    for (const id of ['가', '나']) {
+      putSource(test.editor, { id, type: 'book', authors, year: '2010', title: id })
+    }
+    test.cite('나:35')
+    test.putCursor('하나')
+    test.cite(['가', '나'], 'parenthetical')
+    await copyAll()
+    expect(test.dialog()).toBeNull()
+    expect(copied?.getData('text/plain')).toBe(
+      '김철수(2010b: 35)\r\n\t(1)\t하나(김철수 2010a, 2010b)',
+    )
   })
 
   it.each([

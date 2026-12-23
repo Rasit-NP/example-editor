@@ -108,7 +108,7 @@ describe('createToolbar', () => {
     it('없으면 0개로 보이고 누를 수 없다', () => {
       open('[(1)]|', '(1) 하나')
       expect(toolbar.lastElementChild).toBe(count())
-      expect(count().textContent).toBe('오류 참조 0개')
+      expect(count().textContent).toBe('오류 0개')
       expect(count().disabled).toBe(true)
     })
 
@@ -116,19 +116,19 @@ describe('createToolbar', () => {
       open('[(1)]| [(1가)]', '(1) 하나', '가. 둘', '문단')
       test.click('(1)')
       test.press('Delete')
-      expect(count().textContent).toBe('오류 참조 0개')
+      expect(count().textContent).toBe('오류 0개')
       test.answer('지우기')
-      expect(count().textContent).toBe('오류 참조 2개')
+      expect(count().textContent).toBe('오류 2개')
       expect(count().disabled).toBe(false)
       test.undo()
-      expect(count().textContent).toBe('오류 참조 0개')
+      expect(count().textContent).toBe('오류 0개')
 
       test.click('(1)')
       const clipboard = test.cut()
-      expect(count().textContent).toBe('오류 참조 2개')
+      expect(count().textContent).toBe('오류 2개')
       test.putCursor('문단')
       test.paste(clipboard)
-      expect(count().textContent).toBe('오류 참조 0개')
+      expect(count().textContent).toBe('오류 0개')
     })
 
     it('누를 때마다 커서 다음의 오류 참조를 선택하고, 마지막 다음에는 처음으로 돌아간다', () => {
@@ -137,12 +137,27 @@ describe('createToolbar', () => {
         count().click()
         return test.lines()
       }
-      expect(count().textContent).toBe('오류 참조 3개')
+      expect(count().textContent).toBe('오류 3개')
       expect(next()[1]).toBe('(1) 예문 [(1)] |[(??)]|')
       expect(document.activeElement).toBe(test.dom)
       expect(next()[2]).toBe('가. |[(??)]|')
       expect(next()[0]).toBe('|[(??)]| 문단')
       expect(next()[1]).toBe('(1) 예문 [(1)] |[(??)]|')
+    })
+
+    it('가리키는 문헌이 없는 인용도 함께 세고 문서 순서대로 옮겨 간다', () => {
+      open('[(9)] |', '(1) 하나', '[(8)]')
+      test.cite('없는 문헌')
+      expect(count().textContent).toBe('오류 3개')
+      test.editor.commands.setTextSelection(1)
+      const next = () => {
+        count().click()
+        return test.lines()
+      }
+      next()
+      expect(next()[0]).toBe('[(??)] |[(??)]|')
+      expect(next()[2]).toBe('|[(??)]|')
+      expect(next()[0]).toBe('|[(??)]| [(??)]')
     })
 
     it('커서 바로 뒤에 있는 오류 참조를 건너뛰지 않는다', () => {
