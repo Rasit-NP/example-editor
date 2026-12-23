@@ -9,7 +9,7 @@ export interface UpdateNote {
   items: string[]
 }
 
-/** 알림 내용. 최신 버전이 먼저다. */
+/** 고침만 한 버전까지 모든 버전에서 바뀐 것. 최신 버전이 먼저다. */
 export const UPDATE_NOTES: readonly UpdateNote[] = parseUpdateNotes(source)
 
 /**
@@ -37,6 +37,14 @@ export function parseUpdateNotes(text: string): UpdateNote[] {
     if (items.length === 0) throw new Error(`${version}에 바뀐 것이 없습니다.`)
   }
   return notes.sort((a, b) => compareVersions(b.version, a.version))
+}
+
+/**
+ * 에디터를 열 때 알릴 버전이다. 새 기능이 들어간 버전 가운데 최신 것 하나이고, 없으면 undefined다.
+ * 버전의 마지막 자리가 0이 아니면 고침만 한 버전이라 알리지 않는다.
+ */
+export function findAnnouncedNote(notes: readonly UpdateNote[]): UpdateNote | undefined {
+  return notes.find(({ version }) => version.endsWith('.0'))
 }
 
 /** a가 b보다 새 버전이면 양수, 같으면 0, 옛 버전이면 음수다. */
