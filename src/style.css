@@ -261,15 +261,21 @@ body {
   height: 0;
 }
 
-#editor .reference {
+#editor .reference,
+#editor .citation {
   padding: 0 1px;
   border-radius: 3px;
   background: #e3edfb;
-  white-space: nowrap;
   cursor: default;
 }
 
-#editor .reference.broken {
+/* 인용은 여러 문헌을 담아 길 수 있으므로 줄이 바뀌게 둔다. */
+#editor .reference {
+  white-space: nowrap;
+}
+
+#editor .reference.broken,
+#editor .citation.broken {
   background: #fde4e1;
   color: #c5221f;
 }
@@ -321,7 +327,7 @@ body {
   display: none;
 }
 
-.reference-popup input {
+.reference-popup input[type='text'] {
   flex: none;
   margin: 8px;
   padding: 4px 8px;
@@ -394,6 +400,107 @@ body {
 .reference-option-text.empty,
 .reference-option-full {
   color: #666;
+}
+
+/* 인용 목록. 참조 목록의 모양에 고른 문헌의 쪽수와 인용의 모양을 더한다. */
+.citation-popup {
+  width: 520px;
+}
+
+/* 창이 낮아도 몇 줄은 보이게 한다. */
+.citation-popup ul {
+  min-height: 60px;
+}
+
+.citation-picked {
+  flex: 0 1 auto;
+  min-height: 34px;
+  max-height: 140px;
+  padding-top: 4px;
+  border-top: 1px solid #ddd;
+  overflow-y: auto;
+}
+
+.citation-picked:empty {
+  display: none;
+}
+
+.citation-picked div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 16px;
+}
+
+.citation-picked span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.citation-popup .citation-picked input {
+  width: 110px;
+  margin: 0;
+  padding: 1px 8px;
+}
+
+.citation-popup p {
+  flex: none;
+  padding: 6px 16px;
+  overflow-wrap: anywhere;
+}
+
+.citation-styles {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  align-items: center;
+  padding: 0 16px 10px;
+}
+
+.citation-styles input {
+  margin: 0 4px 0 0;
+  vertical-align: middle;
+}
+
+.citation-popup button {
+  flex: none;
+  padding: 1px 10px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.citation-popup button:hover {
+  background: #f0f0f0;
+}
+
+.citation-popup button.primary {
+  margin-left: auto;
+  padding: 3px 16px;
+  border-color: #1a73e8;
+  background: #1a73e8;
+  color: #fff;
+}
+
+.citation-popup button.primary:hover {
+  background: #1558b0;
+}
+
+.citation-popup button.primary:disabled {
+  border-color: #bbb;
+  background: #eee;
+  color: #888;
+}
+
+.citation-popup button:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
 }
 
 /*
@@ -528,9 +635,16 @@ body {
   list-style: none;
 }
 
+#bibliography-panel li {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+}
+
 /* 논문의 참고문헌처럼 둘째 줄부터 들여 쓴다. */
-#bibliography-panel li button {
-  width: 100%;
+#bibliography-panel li button[data-id] {
+  flex: 1;
+  min-width: 0;
   padding: 4px 8px 4px 24px;
   border-color: transparent;
   text-align: left;
@@ -538,9 +652,29 @@ body {
   overflow-wrap: anywhere;
 }
 
-#bibliography-panel li button:focus {
+#bibliography-panel li button[data-id]:focus {
   outline: none;
   border-color: #1a73e8;
+}
+
+/* 문헌 오른쪽의 [인용]과, 아직 인용하지 않았다는 표시 */
+#bibliography-panel li div {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: 54px;
+  padding: 4px 0;
+}
+
+#bibliography-panel li div button {
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+#bibliography-panel li small {
+  color: #8a5a00;
+  font-size: 11px;
 }
 
 /* 방금 넣은 문헌 */
