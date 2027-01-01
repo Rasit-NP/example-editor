@@ -55,6 +55,42 @@ body {
   line-height: 1.7;
 }
 
+/*
+ * 모든 버튼의 바탕이 되는 모양. 여백, 글자 크기, 켜짐과 누를 수 없음, `danger`는 자리마다 달라서 그 자리의 규칙에 둔다.
+ * 태그로만 걸어서 자리의 규칙이 언제나 이기게 한다.
+ */
+button {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--hover-background);
+}
+
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--filled-text);
+}
+
+button.primary:hover {
+  background: var(--accent-strong);
+}
+
+/* 키보드로 옮긴 초점. 파일 줄과 도구 모음은 브라우저의 표시를 그대로 쓰고, 묻는 창은 그 자리에서 따로 정한다. */
+.citation-popup button:focus-visible,
+#bibliography-panel button:focus-visible,
+#bibliography-panel li input:focus-visible,
+.settings-dialog button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 /* 파일 줄과 도구 모음 */
 #top-bar {
   position: sticky;
@@ -102,22 +138,10 @@ body {
   color: var(--notice);
 }
 
-#file-bar button,
-#toolbar button {
+#file-bar button {
   flex: none;
   padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
   font-size: 14px;
-  cursor: pointer;
-}
-
-#file-bar button:hover,
-#toolbar button:hover {
-  background: var(--hover-background);
 }
 
 /* 버튼이 많아서, 오류 참조의 개수와 복사했다고 알리는 글이 잘리지 않게 여백을 줄인다. */
@@ -128,6 +152,7 @@ body {
 }
 
 #toolbar button {
+  flex: none;
   padding: 0 4px;
   font-size: 13px;
 }
@@ -546,39 +571,17 @@ body {
 .citation-popup button {
   flex: none;
   padding: 1px 10px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
   font-size: 13px;
-  cursor: pointer;
-}
-
-.citation-popup button:hover {
-  background: var(--hover-background);
 }
 
 .citation-popup button.primary {
   padding: 3px 16px;
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--filled-text);
-}
-
-.citation-popup button.primary:hover {
-  background: var(--accent-strong);
 }
 
 .citation-popup button.primary:disabled {
   border-color: var(--border);
   background: #eee;
   color: var(--disabled-text);
-}
-
-.citation-popup button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 /*
@@ -656,37 +659,12 @@ body {
 #bibliography-panel button {
   flex: none;
   padding: 2px 12px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-#bibliography-panel button:hover {
-  background: var(--hover-background);
-}
-
-#bibliography-panel button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--filled-text);
-}
-
-#bibliography-panel button.primary:hover {
-  background: var(--accent-strong);
 }
 
 #bibliography-panel button.danger {
   margin-left: auto;
   border-color: var(--danger);
   color: var(--danger);
-}
-
-#bibliography-panel button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 .bibliography-list,
@@ -771,11 +749,6 @@ body {
   width: 14px;
   height: 14px;
   margin: 0;
-}
-
-#bibliography-panel li input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 /* 방금 넣은 문헌 */
@@ -900,18 +873,7 @@ body {
 .confirm-dialog button,
 .settings-dialog button {
   padding: 4px 16px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
   font-size: 14px;
-  cursor: pointer;
-}
-
-.confirm-dialog button:hover,
-.settings-dialog button:hover {
-  background: var(--hover-background);
 }
 
 .confirm-dialog button.danger {
@@ -922,16 +884,6 @@ body {
 
 .confirm-dialog button.danger:hover {
   background: #a50e0e;
-}
-
-.confirm-dialog button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--filled-text);
-}
-
-.confirm-dialog button.primary:hover {
-  background: var(--accent-strong);
 }
 
 /* 마우스로 띄웠을 때도 어느 버튼에 초점이 있는지 보이게 한다. */
@@ -1039,11 +991,6 @@ body {
   border-bottom-color: var(--accent);
   color: var(--accent-strong);
   font-weight: bold;
-}
-
-.settings-dialog button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 /* 갈래를 바꿔도 창의 크기와 자리가 그대로이게 높이를 정해 두고, 낮은 창에서는 줄인다. */
