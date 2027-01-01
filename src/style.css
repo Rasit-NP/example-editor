@@ -1,4 +1,37 @@
 /*
+ * 두 번 이상 쓰는 색. 값은 여기에만 적고, 한 번만 쓰는 색은 쓰는 자리에 바로 적는다.
+ * 비슷해 보여도 값이 다르면 다른 색이다. 하나로 합치면 화면이 바뀐다.
+ */
+html {
+  /* 강조: 가장 중요한 버튼(`primary`), 초점, 켜져 있거나 고른 것 */
+  --accent: #1a73e8;
+  --accent-strong: #1558b0;
+  --accent-background: #e8f0fe;
+  --accent-background-strong: #d2e3fc;
+  --accent-outline: #8ab4f8;
+
+  /* 경고: 지우는 버튼, 오류 참조, 쓸 수 없는 글. `--notice`는 오류는 아니지만 눈에 띄어야 하는 글 */
+  --danger: #c5221f;
+  --danger-background: #fde4e1;
+  --notice: #b3470a;
+
+  /* 글자. `--filled-text`는 색을 채운 버튼 위의 글자 */
+  --muted-text: #666;
+  --disabled-text: #888;
+  --filled-text: #fff;
+
+  /* 바탕. `--dialog-shade`는 창의 그림자와, 묻는 창 뒤를 가리는 색 */
+  --surface: #fff;
+  --hover-background: #f0f0f0;
+  --dialog-shade: rgb(0 0 0 / 30%);
+
+  /* 선: 버튼과 입력 칸의 테두리, 그보다 옅은 테두리와 세로선, 가로로 나누는 선 */
+  --border: #bbb;
+  --soft-border: #ccc;
+  --divider: #ddd;
+}
+
+/*
  * 파일 줄(48px)과 도구 모음의 높이. 버튼이 한 줄에 들어가지 않는 좁은 창에서는 도구 모음을 두 줄로 나눈다.
  * 스크립트는 화면에서 높이를 잰다(`topBar.ts`).
  */
@@ -22,6 +55,69 @@ body {
   line-height: 1.7;
 }
 
+/*
+ * 모든 버튼의 바탕이 되는 모양. 여백, 글자 크기, 켜짐과 누를 수 없음, `danger`는 자리마다 달라서 그 자리의 규칙에 둔다.
+ * 자리의 규칙이 이기도록 우선순위를 낮게 두고 앞에 적는다.
+ */
+button {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--hover-background);
+}
+
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--filled-text);
+}
+
+button.primary:hover {
+  background: var(--accent-strong);
+}
+
+/* 키보드로 옮긴 초점. 파일 줄과 도구 모음은 브라우저의 표시를 그대로 쓰고, 묻는 창은 그 자리에서 따로 정한다. */
+.citation-popup button:focus-visible,
+#bibliography-panel button:focus-visible,
+#bibliography-panel li input:focus-visible,
+.settings-dialog button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/*
+ * 모든 입력 칸과 고르는 칸의 바탕이 되는 모양. 크기와 여백은 그 자리의 규칙에 둔다.
+ * 인용의 모양을 고르는 동그란 단추는 브라우저의 모양을 그대로 쓴다. `:where`는 우선순위를 높이지 않는다.
+ */
+input:where(:not([type='radio'])),
+select,
+textarea {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* 쓸 수 없는 글을 쓴 칸. 초점이 있어도 경고색이 남게 `:focus` 다음에 둔다. */
+input[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
 /* 파일 줄과 도구 모음 */
 #top-bar {
   position: sticky;
@@ -29,7 +125,7 @@ body {
   z-index: 1;
   max-width: 800px;
   margin: 0 auto;
-  background: #fff;
+  background: var(--surface);
 }
 
 #file-bar,
@@ -39,7 +135,7 @@ body {
   gap: 8px;
   height: 48px;
   padding: 8px 56px;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--divider);
 }
 
 /* 버튼 오른쪽에 파일 이름과 저장 상태를 두 줄로 적는다. */
@@ -62,29 +158,17 @@ body {
 }
 
 .file-status {
-  color: #666;
+  color: var(--muted-text);
 }
 
 .file-status.unsaved {
-  color: #b3470a;
+  color: var(--notice);
 }
 
-#file-bar button,
-#toolbar button {
+#file-bar button {
   flex: none;
   padding: 0 12px;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  background: #fff;
-  color: inherit;
-  font: inherit;
   font-size: 14px;
-  cursor: pointer;
-}
-
-#file-bar button:hover,
-#toolbar button:hover {
-  background: #f0f0f0;
 }
 
 /* 버튼이 많아서, 오류 참조의 개수와 복사했다고 알리는 글이 잘리지 않게 여백을 줄인다. */
@@ -95,6 +179,7 @@ body {
 }
 
 #toolbar button {
+  flex: none;
   padding: 0 4px;
   font-size: 13px;
 }
@@ -108,7 +193,7 @@ body {
 
 .toolbar-group + .toolbar-group {
   padding-left: 6px;
-  border-left: 1px solid #ccc;
+  border-left: 1px solid var(--soft-border);
 }
 
 /* 스크롤 막대까지 있으면 한 줄에 들어가지 않는 폭부터는 셋째 묶음부터 아래 줄에 둔다. */
@@ -155,13 +240,13 @@ body {
 
 /* 켜져 있는 [줄 번호]와 [참고문헌] */
 #toolbar button[aria-pressed='true'] {
-  border-color: #1a73e8;
-  background: #e8f0fe;
-  color: #1558b0;
+  border-color: var(--accent);
+  background: var(--accent-background);
+  color: var(--accent-strong);
 }
 
 #toolbar button[aria-pressed='true']:hover {
-  background: #d2e3fc;
+  background: var(--accent-background-strong);
 }
 
 #toolbar button:disabled {
@@ -183,9 +268,9 @@ body {
 /* 오류 참조의 개수. 하나라도 있으면 본문의 오류 참조와 같은 색으로 눈에 띄게 한다. */
 #toolbar .broken-references {
   margin-left: auto;
-  border-color: #c5221f;
-  background: #fde4e1;
-  color: #c5221f;
+  border-color: var(--danger);
+  background: var(--danger-background);
+  color: var(--danger);
   white-space: nowrap;
 }
 
@@ -196,7 +281,7 @@ body {
 #toolbar .broken-references:disabled {
   border-color: transparent;
   background: none;
-  color: #888;
+  color: var(--disabled-text);
 }
 
 #editor {
@@ -243,7 +328,7 @@ body {
   box-sizing: border-box;
   min-height: calc(100vh - var(--top-bar-height) - 1px);
   padding: 48px 56px;
-  background: #fff;
+  background: var(--surface);
   outline: none;
 }
 
@@ -316,18 +401,18 @@ body {
 
 #editor .reference.broken,
 #editor .citation.broken {
-  background: #fde4e1;
-  color: #c5221f;
+  background: var(--danger-background);
+  color: var(--danger);
 }
 
 #editor .ProseMirror-selectednode {
-  outline: 2px solid #8ab4f8;
+  outline: 2px solid var(--accent-outline);
 }
 
 /* 번호나 기호를 눌러 통째로 선택한 예문이나 하위 예문 */
 #editor .selected {
   border-radius: 2px;
-  outline: 2px solid #8ab4f8;
+  outline: 2px solid var(--accent-outline);
   background: #eaf1fd;
 }
 
@@ -338,7 +423,7 @@ body {
   height: 3px;
   margin-top: -1.5px;
   border-radius: 2px;
-  background: #1a73e8;
+  background: var(--accent);
   pointer-events: none;
 }
 
@@ -356,9 +441,9 @@ body {
   flex-direction: column;
   width: 440px;
   max-width: calc(100vw - 16px);
-  border: 1px solid #bbb;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
   font-size: 14px;
 }
@@ -371,15 +456,6 @@ body {
   flex: none;
   margin: 8px;
   padding: 4px 8px;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  color: inherit;
-  font: inherit;
-}
-
-.reference-popup input:focus {
-  border-color: #1a73e8;
-  outline: none;
 }
 
 .reference-popup ul {
@@ -395,7 +471,7 @@ body {
 .reference-popup p {
   margin: 0;
   padding: 4px 16px 12px;
-  color: #666;
+  color: var(--muted-text);
 }
 
 .reference-option {
@@ -415,11 +491,11 @@ body {
 }
 
 .reference-option:hover {
-  background: #f0f0f0;
+  background: var(--hover-background);
 }
 
 .reference-option[aria-selected='true'] {
-  background: #d2e3fc;
+  background: var(--accent-background-strong);
 }
 
 .reference-option-number {
@@ -439,7 +515,7 @@ body {
 
 .reference-option-text.empty,
 .reference-option-full {
-  color: #666;
+  color: var(--muted-text);
 }
 
 /* 인용 목록. 참조 목록의 모양에 고른 문헌의 쪽수와 인용의 모양을 더한다. */
@@ -457,7 +533,7 @@ body {
   min-height: 34px;
   max-height: 140px;
   padding-top: 4px;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid var(--divider);
   overflow-y: auto;
 }
 
@@ -506,46 +582,24 @@ body {
 
 .citation-styles small {
   margin-left: auto;
-  color: #666;
+  color: var(--muted-text);
   font-size: 12px;
 }
 
 .citation-popup button {
   flex: none;
   padding: 1px 10px;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  background: #fff;
-  color: inherit;
-  font: inherit;
   font-size: 13px;
-  cursor: pointer;
-}
-
-.citation-popup button:hover {
-  background: #f0f0f0;
 }
 
 .citation-popup button.primary {
   padding: 3px 16px;
-  border-color: #1a73e8;
-  background: #1a73e8;
-  color: #fff;
-}
-
-.citation-popup button.primary:hover {
-  background: #1558b0;
 }
 
 .citation-popup button.primary:disabled {
-  border-color: #bbb;
+  border-color: var(--border);
   background: #eee;
-  color: #888;
-}
-
-.citation-popup button:focus-visible {
-  outline: 2px solid #1a73e8;
-  outline-offset: 1px;
+  color: var(--disabled-text);
 }
 
 /*
@@ -564,9 +618,9 @@ body {
   flex-direction: column;
   width: clamp(320px, var(--beside) - 24px, 400px);
   max-width: calc(100% - 24px);
-  border: 1px solid #ccc;
+  border: 1px solid var(--soft-border);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
   font-size: 14px;
   line-height: 1.6;
@@ -583,7 +637,7 @@ body {
   gap: 8px;
   align-items: center;
   padding: 8px 12px;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--divider);
 }
 
 #bibliography-panel h2 {
@@ -603,57 +657,17 @@ body {
   min-width: 0;
   height: 32px;
   padding: 0 8px;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  background: #fff;
-  color: inherit;
-  font: inherit;
-}
-
-#bibliography-panel input:focus,
-#bibliography-panel select:focus {
-  border-color: #1a73e8;
-  outline: none;
-}
-
-#bibliography-panel input[aria-invalid='true'] {
-  border-color: #c5221f;
 }
 
 #bibliography-panel button {
   flex: none;
   padding: 2px 12px;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  background: #fff;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-#bibliography-panel button:hover {
-  background: #f0f0f0;
-}
-
-#bibliography-panel button.primary {
-  border-color: #1a73e8;
-  background: #1a73e8;
-  color: #fff;
-}
-
-#bibliography-panel button.primary:hover {
-  background: #1558b0;
 }
 
 #bibliography-panel button.danger {
   margin-left: auto;
-  border-color: #c5221f;
-  color: #c5221f;
-}
-
-#bibliography-panel button:focus-visible {
-  outline: 2px solid #1a73e8;
-  outline-offset: 1px;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .bibliography-list,
@@ -699,7 +713,7 @@ body {
 
 #bibliography-panel li button[data-id]:focus {
   outline: none;
-  border-color: #1a73e8;
+  border-color: var(--accent);
 }
 
 /* 참고문헌 목록에 들어가지 않는 문헌 */
@@ -728,7 +742,7 @@ body {
   align-items: center;
   justify-self: start;
   margin: 0 0 4px 9px;
-  color: #666;
+  color: var(--muted-text);
   font-size: 12px;
   cursor: pointer;
 }
@@ -740,20 +754,15 @@ body {
   margin: 0;
 }
 
-#bibliography-panel li input:focus-visible {
-  outline: 2px solid #1a73e8;
-  outline-offset: 1px;
-}
-
 /* 방금 넣은 문헌 */
 #bibliography-panel li button.added {
-  background: #e8f0fe;
+  background: var(--accent-background);
 }
 
 .bibliography-list p {
   flex: none;
   padding: 8px 12px 12px;
-  color: #666;
+  color: var(--muted-text);
   font-size: 13px;
   white-space: pre-line;
 }
@@ -782,7 +791,7 @@ body {
 }
 
 .source-row small {
-  color: #b3470a;
+  color: var(--notice);
   font-size: 11px;
 }
 
@@ -802,21 +811,21 @@ body {
   flex: none;
   max-height: 25%;
   padding: 8px 12px;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid var(--divider);
   overflow-y: auto;
   overflow-wrap: anywhere;
 }
 
 .source-preview p:first-child,
 .source-preview .empty {
-  color: #666;
+  color: var(--muted-text);
   font-size: 13px;
 }
 
 .source-message {
   flex: none;
   padding: 0 12px;
-  color: #c5221f;
+  color: var(--danger);
   font-size: 13px;
   white-space: pre-line;
 }
@@ -843,14 +852,14 @@ body {
   padding: 24px;
   border: none;
   border-radius: 8px;
-  box-shadow: 0 8px 32px rgb(0 0 0 / 30%);
+  box-shadow: 0 8px 32px var(--dialog-shade);
   color: inherit;
   /* 낱말 가운데에서 줄이 바뀌지 않게 한다. */
   word-break: keep-all;
 }
 
 .confirm-dialog::backdrop {
-  background: rgb(0 0 0 / 30%);
+  background: var(--dialog-shade);
 }
 
 .confirm-dialog p {
@@ -867,43 +876,22 @@ body {
 .confirm-dialog button,
 .settings-dialog button {
   padding: 4px 16px;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  background: #fff;
-  color: inherit;
-  font: inherit;
   font-size: 14px;
-  cursor: pointer;
-}
-
-.confirm-dialog button:hover,
-.settings-dialog button:hover {
-  background: #f0f0f0;
 }
 
 .confirm-dialog button.danger {
-  border-color: #c5221f;
-  background: #c5221f;
-  color: #fff;
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--filled-text);
 }
 
 .confirm-dialog button.danger:hover {
   background: #a50e0e;
 }
 
-.confirm-dialog button.primary {
-  border-color: #1a73e8;
-  background: #1a73e8;
-  color: #fff;
-}
-
-.confirm-dialog button.primary:hover {
-  background: #1558b0;
-}
-
 /* 마우스로 띄웠을 때도 어느 버튼에 초점이 있는지 보이게 한다. */
 .confirm-dialog button:focus {
-  outline: 2px solid #1a73e8;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -941,11 +929,6 @@ body {
   width: 100%;
   height: 32px;
   padding: 0 8px;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  background: #fff;
-  color: inherit;
-  font: inherit;
 }
 
 .settings-dialog textarea {
@@ -955,30 +938,18 @@ body {
   resize: vertical;
 }
 
-.settings-dialog select:focus,
-.settings-dialog input:focus,
-.settings-dialog textarea:focus {
-  border-color: #1a73e8;
-  outline: none;
-}
-
-.settings-dialog input[aria-invalid='true'],
-.settings-dialog textarea[aria-invalid='true'] {
-  border-color: #c5221f;
-}
-
 .settings-custom {
   grid-column: 2;
 }
 
 .settings-dialog p {
   margin: 4px 0 0;
-  color: #666;
+  color: var(--muted-text);
   font-size: 13px;
 }
 
 .settings-dialog p.invalid {
-  color: #c5221f;
+  color: var(--danger);
 }
 
 .settings-buttons {
@@ -992,7 +963,7 @@ body {
   display: flex;
   flex: none;
   gap: 4px;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--divider);
 }
 
 .settings-tabs button[role='tab'] {
@@ -1003,14 +974,9 @@ body {
 }
 
 .settings-tabs button[aria-selected='true'] {
-  border-bottom-color: #1a73e8;
-  color: #1558b0;
+  border-bottom-color: var(--accent);
+  color: var(--accent-strong);
   font-weight: bold;
-}
-
-.settings-dialog button:focus-visible {
-  outline: 2px solid #1a73e8;
-  outline-offset: 1px;
 }
 
 /* 갈래를 바꿔도 창의 크기와 자리가 그대로이게 높이를 정해 두고, 낮은 창에서는 줄인다. */
@@ -1053,7 +1019,7 @@ body {
 }
 
 .settings-dialog button:disabled {
-  color: #888;
+  color: var(--disabled-text);
   cursor: default;
 }
 
@@ -1082,7 +1048,7 @@ body {
 }
 
 .reading-content:focus-visible {
-  outline: 2px solid #8ab4f8;
+  outline: 2px solid var(--accent-outline);
 }
 
 .reading-content h3 {
@@ -1139,7 +1105,7 @@ body {
 .update-history-dialog details {
   margin: 0;
   padding: 4px 0;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--divider);
 }
 
 .update-history-dialog summary {
@@ -1171,7 +1137,7 @@ body {
 
 .reading-content kbd {
   padding: 1px 5px;
-  border: 1px solid #ccc;
+  border: 1px solid var(--soft-border);
   border-radius: 4px;
   background: #f7f7f7;
   font: inherit;
