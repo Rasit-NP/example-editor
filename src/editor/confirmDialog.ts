@@ -1,3 +1,4 @@
+import { createButton } from './elements'
 import { openModal, type Modal } from './modalDialog'
 
 interface ConfirmOptions {
@@ -79,10 +80,7 @@ function openMessage(
 
   const modal = openModal(dom, onClose)
   const addButton = (buttonLabel: string, action?: () => void) => {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.textContent = buttonLabel
-    button.addEventListener('click', () => {
+    const button = createButton(buttonLabel, () => {
       action?.()
       modal.close()
     })

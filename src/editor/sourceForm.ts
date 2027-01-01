@@ -15,6 +15,7 @@ import {
   type SourceValues,
   type TextField,
 } from '../bibliography/source'
+import { createButton, createTextInput } from './elements'
 import { createId } from './exampleIds'
 
 interface SourceFormOptions {
@@ -318,10 +319,7 @@ export function createTypeSelect(type: SourceType): HTMLSelectElement {
 }
 
 function createInput(field: SourceField): HTMLInputElement {
-  const input = document.createElement('input')
-  input.type = 'text'
-  input.autocomplete = 'off'
-  input.spellcheck = false
+  const input = createTextInput()
   input.dataset.field = field
   return input
 }
@@ -342,12 +340,4 @@ function createFieldTitle(name: string, isNeeded: boolean): (Node | string)[] {
   const mark = document.createElement('small')
   mark.textContent = '필수'
   return [name, ' ', mark]
-}
-
-function createButton(label: string, onClick?: () => void): HTMLButtonElement {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.textContent = label
-  if (onClick) button.addEventListener('click', onClick)
-  return button
 }

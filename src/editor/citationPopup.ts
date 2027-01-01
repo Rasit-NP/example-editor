@@ -8,6 +8,8 @@ import { filterSources } from '../bibliography/search'
 import type { Source } from '../bibliography/source'
 import { isCtrlK, revealRow, showAnchoredPopup, type Anchor } from './anchoredPopup'
 import type { CitationAttrs } from './citation'
+import { isDuringComposition } from './composition'
+import { createButton, createTextInput } from './elements'
 import { blockNativeUndo, isUndoOrRedo } from './nativeUndo'
 import { renderRuns } from './sourceForm'
 
@@ -54,7 +56,7 @@ export function createCitationPopup(options: PopupOptions): CitationPopup {
   list.setAttribute('aria-label', '문헌 목록')
   list.setAttribute('aria-multiselectable', 'true')
 
-  const input = createInput('저자, 연도, 제목으로 찾기')
+  const input = createTextInput('저자, 연도, 제목으로 찾기')
   input.setAttribute('role', 'combobox')
   input.setAttribute('aria-label', '인용할 문헌 찾기')
   input.setAttribute('aria-autocomplete', 'list')
@@ -170,7 +172,7 @@ export function createCitationPopup(options: PopupOptions): CitationPopup {
     const row = document.createElement('div')
     const name = document.createElement('span')
     name.append(...renderSource(source, citable))
-    const field = createInput('쪽 (예: 35-37)')
+    const field = createTextInput('쪽 (예: 35-37)')
     field.setAttribute('aria-label', `${name.textContent} 쪽수`)
     field.value = pages.get(source.id) ?? ''
     field.addEventListener('input', () => {
@@ -269,7 +271,7 @@ export function createCitationPopup(options: PopupOptions): CitationPopup {
       return
     }
     // 한글을 조합하는 중의 키는 입력기의 것이다. 조합이 끝난 뒤에 같은 키가 다시 온다.
-    if (event.isComposing || event.keyCode === 229 || event.altKey || event.metaKey) return
+    if (isDuringComposition(event) || event.altKey || event.metaKey) return
 
     if (event.key === 'Escape') options.onCancel('escape')
     else if (event.key === 'Enter') {
@@ -366,21 +368,4 @@ function createRow(
 /** 참고문헌 목록에 보이는 모양 그대로 보여 준다. */
 function renderSource(source: Source, citable: CitableSources) {
   return renderRuns(formatListedSource(citable, source))
-}
-
-function createInput(placeholder: string): HTMLInputElement {
-  const input = document.createElement('input')
-  input.type = 'text'
-  input.placeholder = placeholder
-  input.autocomplete = 'off'
-  input.spellcheck = false
-  return input
-}
-
-function createButton(label: string, onClick: () => void): HTMLButtonElement {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.textContent = label
-  button.addEventListener('click', onClick)
-  return button
 }
