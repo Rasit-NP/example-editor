@@ -91,6 +91,33 @@ button.primary:hover {
   outline-offset: 1px;
 }
 
+/*
+ * 모든 입력 칸과 고르는 칸의 바탕이 되는 모양. 크기와 여백은 그 자리의 규칙에 둔다.
+ * 인용의 모양을 고르는 동그란 단추는 브라우저의 모양을 그대로 쓴다. `:where`는 우선순위를 높이지 않는다.
+ */
+input:where(:not([type='radio'])),
+select,
+textarea {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* 쓸 수 없는 글을 쓴 칸. 초점이 있어도 경고색이 남게 `:focus` 다음에 둔다. */
+input[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
 /* 파일 줄과 도구 모음 */
 #top-bar {
   position: sticky;
@@ -429,15 +456,6 @@ button.primary:hover {
   flex: none;
   margin: 8px;
   padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: inherit;
-  font: inherit;
-}
-
-.reference-popup input:focus {
-  border-color: var(--accent);
-  outline: none;
 }
 
 .reference-popup ul {
@@ -639,21 +657,6 @@ button.primary:hover {
   min-width: 0;
   height: 32px;
   padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
-}
-
-#bibliography-panel input:focus,
-#bibliography-panel select:focus {
-  border-color: var(--accent);
-  outline: none;
-}
-
-#bibliography-panel input[aria-invalid='true'] {
-  border-color: var(--danger);
 }
 
 #bibliography-panel button {
@@ -926,11 +929,6 @@ button.primary:hover {
   width: 100%;
   height: 32px;
   padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
 }
 
 .settings-dialog textarea {
@@ -938,18 +936,6 @@ button.primary:hover {
   height: auto;
   padding: 4px 8px;
   resize: vertical;
-}
-
-.settings-dialog select:focus,
-.settings-dialog input:focus,
-.settings-dialog textarea:focus {
-  border-color: var(--accent);
-  outline: none;
-}
-
-.settings-dialog input[aria-invalid='true'],
-.settings-dialog textarea[aria-invalid='true'] {
-  border-color: var(--danger);
 }
 
 .settings-custom {
