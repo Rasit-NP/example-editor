@@ -4,6 +4,7 @@ import type { DocumentSettings } from '../storage/documentSettings'
 import type { BibliographyPanel } from './bibliographyPanel'
 import { finishComposition } from './composition'
 import { copyDocument } from './copyDocument'
+import { createButton } from './elements'
 import { addSubExample, insertExample } from './exampleCommands'
 import { runCommand } from './exampleKeymap'
 import { openHelpDialog } from './helpDialog'
@@ -47,15 +48,12 @@ export function createToolbar(
     return group
   }
   const addButton = (parent: HTMLElement, label: string, title: string, action: () => void) => {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.textContent = label
-    button.title = title
-    button.addEventListener('click', () => {
+    const button = createButton(label, () => {
       // 참조 목록, 설정 창, 도움말 창, 업데이트 내역 창은 열리면서 초점을 가져가므로 편집기에 먼저 초점을 둔다.
       editor.view.focus()
       action()
     })
+    button.title = title
     parent.append(button)
     return button
   }

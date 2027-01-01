@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core'
+import { createButton } from './elements'
 import { openModal } from './modalDialog'
 
 interface ReadingDialog {
@@ -30,11 +31,7 @@ export function openReadingDialog(editor: Editor, { name, title, content }: Read
 
   const buttons = document.createElement('div')
   buttons.className = 'settings-buttons'
-  const closeButton = document.createElement('button')
-  closeButton.type = 'button'
-  closeButton.textContent = '닫기'
-  closeButton.addEventListener('click', () => modal.close())
-  buttons.append(closeButton)
+  buttons.append(createButton('닫기', () => modal.close()))
   dom.append(heading, region, buttons)
 
   const modal = openModal(dom, () => {

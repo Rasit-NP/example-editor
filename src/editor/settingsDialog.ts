@@ -37,6 +37,7 @@ import {
 } from '../numbering/settings'
 import type { DocumentSettings } from '../storage/documentSettings'
 import { getDocumentSettings, setDocumentSettings } from './documentContent'
+import { createButton, createTextInput } from './elements'
 import { openModal } from './modalDialog'
 import { createTypeSelect, renderRuns } from './sourceForm'
 
@@ -428,10 +429,7 @@ function addTextRow(
 
   const custom = document.createElement('div')
   custom.className = 'settings-custom'
-  const input = document.createElement('input')
-  input.type = 'text'
-  input.autocomplete = 'off'
-  input.spellcheck = false
+  const input = createTextInput()
   input.setAttribute('aria-label', `${name} 직접 입력`)
   const message = createMessage(`settings-${key}-message`, input)
   custom.append(input, message)
@@ -593,14 +591,6 @@ function createHelp(text: string): HTMLElement {
   const help = document.createElement('p')
   help.textContent = text
   return help
-}
-
-function createButton(label: string, onClick: () => void): HTMLButtonElement {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.textContent = label
-  button.addEventListener('click', onClick)
-  return button
 }
 
 function addSelect(dom: HTMLElement, id: string, name: string) {

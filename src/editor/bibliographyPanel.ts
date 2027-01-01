@@ -18,6 +18,7 @@ import { insertCitation } from './citationPicker'
 import { finishComposition } from './composition'
 import { openConfirmDialog } from './confirmDialog'
 import { explainRemoval } from './deleteWarning'
+import { createButton, createTextInput } from './elements'
 import { blockNativeUndo, isUndoOrRedo } from './nativeUndo'
 import { createSourceForm, renderRuns, type SourceForm } from './sourceForm'
 
@@ -63,17 +64,13 @@ export function createBibliographyPanel(
   const windowListeners = new AbortController()
 
   const title = document.createElement('h2')
-  const addButton = createButton('추가', '문헌을 새로 넣기')
+  const addButton = createTitledButton('추가', '문헌을 새로 넣기')
   addButton.className = 'primary'
-  const closeButton = createButton('닫기', '참고문헌 닫기')
+  const closeButton = createTitledButton('닫기', '참고문헌 닫기')
   const header = document.createElement('header')
   header.append(title, addButton, closeButton)
 
-  const search = document.createElement('input')
-  search.type = 'text'
-  search.autocomplete = 'off'
-  search.spellcheck = false
-  search.placeholder = '저자, 연도, 제목으로 찾기'
+  const search = createTextInput('저자, 연도, 제목으로 찾기')
   search.setAttribute('aria-label', '참고문헌 찾기')
   const list = document.createElement('ul')
   list.setAttribute('aria-label', '참고문헌 목록')
@@ -119,14 +116,14 @@ export function createBibliographyPanel(
 
   const createItem = (source: Source, isCited: boolean): HTMLElement => {
     const item = document.createElement('li')
-    const button = createButton('', '고치거나 지우기')
+    const button = createTitledButton('', '고치거나 지우기')
     button.dataset.id = source.id
     button.append(...renderRuns(formatListedSource(citable, source)))
     button.addEventListener('click', () => {
       openForm(source)
       form?.focus()
     })
-    const cite = createButton('인용', '본문의 커서 자리에 인용 넣기')
+    const cite = createTitledButton('인용', '본문의 커서 자리에 인용 넣기')
     cite.addEventListener('click', () => {
       void finishComposition(editor.view).then(() => insertCitation(editor.view, source.id))
     })
@@ -367,10 +364,9 @@ export function createBibliographyPanel(
   }
 }
 
-function createButton(label: string, title: string): HTMLButtonElement {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.textContent = label
+/** 누르는 동작은 만든 다음에 붙인다. */
+function createTitledButton(label: string, title: string): HTMLButtonElement {
+  const button = createButton(label)
   button.title = title
   return button
 }

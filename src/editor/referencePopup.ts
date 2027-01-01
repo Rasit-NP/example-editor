@@ -1,4 +1,5 @@
 import { isCtrlK, revealRow, showAnchoredPopup, type Anchor } from './anchoredPopup'
+import { createTextInput } from './elements'
 import { filterTargets, formatNumbers, parseNumbers, type ReferenceTarget } from './referenceTargets'
 
 const MAX_HEIGHT = 360
@@ -40,11 +41,7 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
   list.setAttribute('aria-label', '예문 목록')
   list.setAttribute('aria-multiselectable', 'true')
 
-  const input = document.createElement('input')
-  input.type = 'text'
-  input.placeholder = '번호나 글로 찾기'
-  input.autocomplete = 'off'
-  input.spellcheck = false
+  const input = createTextInput('번호나 글로 찾기')
   input.setAttribute('role', 'combobox')
   input.setAttribute('aria-label', '참조할 예문 찾기')
   input.setAttribute('aria-autocomplete', 'list')

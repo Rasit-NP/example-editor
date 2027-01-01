@@ -3,6 +3,7 @@ import { createDocumentFile, type DocumentFile, type DocumentFileState } from '.
 import type { FileAccess } from '../storage/fileAccess'
 import { finishComposition } from './composition'
 import { openConfirmDialog, openNoticeDialog } from './confirmDialog'
+import { createButton } from './elements'
 
 interface FileBarOptions {
   /** 중단하면 창에서 받던 키와 경고를 그만둔다. */
@@ -30,11 +31,8 @@ export function createFileBar(
   }
 
   const addButton = (label: string, title: string, command: Command) => {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.textContent = label
+    const button = createButton(label, () => run(command))
     button.title = title
-    button.addEventListener('click', () => run(command))
     element.append(button)
   }
   addButton('열기', '파일 열기 (Ctrl+O)', 'open')
