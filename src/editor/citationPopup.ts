@@ -8,6 +8,7 @@ import { filterSources } from '../bibliography/search'
 import type { Source } from '../bibliography/source'
 import { isCtrlK, revealRow, showAnchoredPopup, type Anchor } from './anchoredPopup'
 import type { CitationAttrs } from './citation'
+import { isDuringComposition } from './composition'
 import { createButton, createTextInput } from './elements'
 import { blockNativeUndo, isUndoOrRedo } from './nativeUndo'
 import { renderRuns } from './sourceForm'
@@ -270,7 +271,7 @@ export function createCitationPopup(options: PopupOptions): CitationPopup {
       return
     }
     // 한글을 조합하는 중의 키는 입력기의 것이다. 조합이 끝난 뒤에 같은 키가 다시 온다.
-    if (event.isComposing || event.keyCode === 229 || event.altKey || event.metaKey) return
+    if (isDuringComposition(event) || event.altKey || event.metaKey) return
 
     if (event.key === 'Escape') options.onCancel('escape')
     else if (event.key === 'Enter') {

@@ -15,7 +15,7 @@ import {
 } from './bibliography'
 import { findCitationsOf, getCitableSources, getCitedIds } from './citationDisplay'
 import { insertCitation } from './citationPicker'
-import { finishComposition } from './composition'
+import { finishComposition, isDuringComposition } from './composition'
 import { openConfirmDialog } from './confirmDialog'
 import { explainRemoval } from './deleteWarning'
 import { createButton, createTextInput } from './elements'
@@ -322,7 +322,7 @@ export function createBibliographyPanel(
       return
     }
     // 한글을 조합하는 중의 키는 입력기의 것이다.
-    if (event.isComposing || event.keyCode === 229) return
+    if (isDuringComposition(event)) return
     // 화면을 바꾼 Enter를 계속 누르고 있어도 새 화면의 버튼이 눌리지 않게 한다.
     if (event.repeat && event.key === 'Enter') event.preventDefault()
     else if (event.key === 'Escape' && form) {

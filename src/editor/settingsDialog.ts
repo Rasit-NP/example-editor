@@ -36,6 +36,7 @@ import {
   type JoinerKey,
 } from '../numbering/settings'
 import type { DocumentSettings } from '../storage/documentSettings'
+import { isDuringComposition } from './composition'
 import { getDocumentSettings, setDocumentSettings } from './documentContent'
 import { createButton, createTextInput } from './elements'
 import { openModal } from './modalDialog'
@@ -575,7 +576,7 @@ function createTemplateSection({ current, choose, isOpen }: RowContext): HTMLEle
 
 /** 한글을 조합하는 중에 글자를 확정하는 Enter는 아니다. */
 function isEnter(event: KeyboardEvent): boolean {
-  return event.key === 'Enter' && !event.isComposing && event.keyCode !== 229
+  return event.key === 'Enter' && !isDuringComposition(event)
 }
 
 /** 입력 칸 아래에서 미리 보기나 쓸 수 없는 까닭을 알리는 글 */

@@ -1,4 +1,5 @@
 import { isCtrlK, revealRow, showAnchoredPopup, type Anchor } from './anchoredPopup'
+import { isDuringComposition } from './composition'
 import { createTextInput } from './elements'
 import { filterTargets, formatNumbers, parseNumbers, type ReferenceTarget } from './referenceTargets'
 
@@ -237,7 +238,7 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
       return
     }
     // 한글을 조합하는 중의 키는 입력기의 것이다. 조합이 끝난 뒤에 같은 키가 다시 온다.
-    if (event.isComposing || event.keyCode === 229) return
+    if (isDuringComposition(event)) return
     if (event.ctrlKey || event.altKey || event.metaKey) return
 
     const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
