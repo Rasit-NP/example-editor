@@ -77,7 +77,7 @@ src/
  │                - 참고문헌 패널 (`bibliographyPanel.ts`)과 문헌의 칸을 채우는 화면 (`sourceForm.ts`)
  │                - 인용의 글자를 만드는 플러그인 (`citationDisplay.ts`), 인용 목록 (`citationPicker.ts`, `citationPopup.ts`)
  │                - 참조와 인용이 함께 쓰는 것: 목록을 열고 넣고 고치기 (`inlinePicker.ts`), 커서 옆의 창 (`anchoredPopup.ts`), 칩 (`chipNodeView.ts`)
- │                - 참조 선택 팝업, 삭제 경고, 설정 창, 도움말 창, 업데이트 알림 창과 업데이트 내역 창, 복사와 붙여넣기 id 규칙
+ │                - 참조 선택 팝업, 삭제 경고, 도움말 창, 업데이트 알림 창과 업데이트 내역 창, 복사와 붙여넣기 id 규칙
  │                - 설정 창: 창과 갈래 바꾸기 (`settingsDialog.ts`), 갈래마다의 내용 (`settingsNumberingSection.ts`, `settingsCitationSection.ts`, `settingsTemplateSection.ts`), 갈래들이 함께 쓰는 줄과 글 (`settingsRows.ts`)
  │                - 화면이 함께 쓰는 것: 버튼과 글 입력 칸 만들기 (`elements.ts`), 한글 조합을 살피고 끝내기 (`composition.ts`)
  │                - 업데이트 알림과 업데이트 내역의 내용 (`updateNotes.md`)
