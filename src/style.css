@@ -43,10 +43,11 @@ html {
   --hover-background: #f0f0f0;
   --pressed-background: #e0e0e0;
 
-  /* 선: 버튼과 입력 칸의 테두리, 입력 칸의 아래쪽, 나누는 선, 키보드로 옮긴 초점 */
+  /* 선: 버튼과 입력 칸의 테두리, 입력 칸의 아래쪽, 나누는 선, 마우스를 올린 도움말 주제의 막대, 키보드로 옮긴 초점 */
   --border: #d1d1d1;
   --field-line: #616161;
   --divider: #e0e0e0;
+  --hover-line: #c7c7c7;
   --focus: #000;
 
   /* 그림자: 글, 패널, 목록, 창의 순서로 높이 떠 있다. `--dialog-shade`는 묻는 창 뒤를, `--light-shade`는 설정 창 뒤를 가리는 색 */
@@ -1331,24 +1332,8 @@ input:is([type='radio'], [type='checkbox']) {
   line-height: inherit;
 }
 
-.reading-content dl,
 .reading-content ul {
   margin: 0;
-}
-
-.reading-content dl div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 2px 0;
-}
-
-.reading-content dd {
-  flex: none;
-  margin: 0;
-}
-
-.reading-content ul {
   padding-left: 18px;
 }
 
@@ -1388,29 +1373,197 @@ input:is([type='radio'], [type='checkbox']) {
   padding-bottom: 8px;
 }
 
-/* 도움말의 조사 목록처럼 짧은 글을 한 줄에 여러 개씩 늘어놓는다. */
-.reading-content ul.help-items {
+/* 도움말. 주제 목록과 고른 주제를 나란히 두고, 고른 주제만 스크롤한다. */
+.help-dialog {
+  width: 760px;
+}
+
+/* 주제를 바꿔도 창의 크기와 자리가 그대로이게 높이를 정해 두고, 낮은 창에서는 줄인다. */
+.help-body {
+  display: grid;
+  flex: 0 1 480px;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 170px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.help-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  margin-top: 6px;
-  padding-left: 0;
-  list-style: none;
+  flex-direction: column;
+  padding-right: 16px;
+  border-right: 1px solid var(--divider);
+  overflow-y: auto;
 }
 
-.reading-content .help-items li {
-  padding: 1px 6px;
+.help-tabs [role='tab'] {
+  position: relative;
+  justify-content: flex-start;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+}
+
+.help-tabs [role='tab'][aria-selected='true'] {
+  font-weight: bold;
+}
+
+/* 목록의 끝에서 잘리지 않게 안쪽에 그린다. */
+.help-tabs [role='tab']:focus-visible {
+  outline-offset: -2px;
+}
+
+/* 고르거나 마우스를 올린 주제의 왼쪽 막대 */
+.help-tabs [role='tab']::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+}
+
+.help-tabs [role='tab']:hover::before {
+  background: var(--hover-line);
+}
+
+.help-tabs [role='tab'][aria-selected='true']::before {
+  background: var(--accent);
+}
+
+/* 스크롤 막대의 자리를 창의 여백에 늘 비워 두어, 조사 목록을 펼쳐도 줄이 바뀌는 자리가 그대로이게 한다. */
+.help-content {
+  margin-right: -20px;
+  padding: 0 5px 0 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 4px 0;
+  scrollbar-gutter: stable;
+  line-height: 22px;
+}
+
+/* 내용이 짧아도 빈 곳을 누르면 내용에 초점이 가게 한다. */
+.help-content [role='tabpanel'] {
+  box-sizing: border-box;
+  min-height: 100%;
+  /* 맨 아래 줄의 초점 표시가 잘리지 않게 한다. */
+  padding-bottom: 4px;
+}
+
+.help-content [role='tabpanel']:focus {
+  outline: none;
+}
+
+/* 내용이 길면 잘리지 않게 안쪽에 그린다. 글에 붙지 않게 여백만큼 밖으로 낸다. */
+.help-content:has(> :focus-visible) {
   border-radius: var(--radius);
-  background: var(--page-background);
-  white-space: nowrap;
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 
-.reading-content kbd {
+.help-content h3 {
+  margin: 0;
+  padding: 4px 0 12px;
+  font-size: var(--heading-size);
+}
+
+.help-content h4 {
+  margin: 20px 0 8px;
+  font-size: var(--body-size);
+}
+
+.help-content dl,
+.help-content ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.help-content dl div {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.help-content dd {
+  margin: 0;
+}
+
+.help-content ul {
+  padding-left: 18px;
+}
+
+/* 키와 설명 사이의 가로선 */
+.help-content dl + ul {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+
+/* 문장. 한 줄에 다 들어가지 않으면 문장의 처음에서 줄이 바뀐다. */
+.help-content li > span {
+  display: inline-block;
+  /* 한 문장이 여러 줄이어도 앞의 점이 첫 줄에 오게 한다. */
+  vertical-align: top;
+}
+
+.help-content kbd {
   padding: 1px 5px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--page-background);
   font: inherit;
   font-size: var(--small-size);
+  line-height: 18px;
   white-space: nowrap;
+}
+
+.help-content details {
+  margin-top: 10px;
+}
+
+.help-content summary {
+  width: fit-content;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+/* 조사 목록처럼 짧은 글을 한 줄에 여러 개씩 늘어놓는다. */
+.help-content .help-items {
+  flex-flow: row wrap;
+  gap: 4px 6px;
+  margin-top: 8px;
+  padding-left: 0;
+  list-style: none;
+}
+
+.help-items li {
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  background: var(--page-background);
+  white-space: nowrap;
+}
+
+/* 나란히 둘 수 없으면 주제 목록을 내용 위에 세 줄로 둔다. ↑, ↓의 순서대로 위에서 아래로, 다음 칸으로 이어진다. */
+@media (max-width: 680px) {
+  .help-body {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .help-tabs {
+    display: grid;
+    grid-template-rows: repeat(3, auto);
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    padding: 0 0 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--divider);
+  }
+
+  .help-content {
+    margin-left: -8px;
+    padding: 12px 5px 0 8px;
+  }
 }
