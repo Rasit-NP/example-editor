@@ -123,6 +123,18 @@ Node.js 22에서 저장소 루트를 기준으로 실행한다.
 | `docs` | 문서만 고침 |
 | `chore` | 프로젝트 설정, 패키지, CI 등 그 밖의 작업 |
 
+### 이슈와 PR의 템플릿
+
+이슈나 PR을 만들 때는 아래에서 해당하는 템플릿 파일을 먼저 읽고 그 형식대로 쓴다. 해당 없는 항목은 뺀다.
+`gh` 명령에 본문을 직접 넘기면 템플릿이 저절로 채워지지 않는다. 이슈 템플릿 맨 위의 `---` 사이는 본문에 넣지 않는다.
+
+| 만드는 것 | 템플릿 |
+|---|---|
+| 로드맵의 작업 이슈 | `.github/ISSUE_TEMPLATE/task.md` |
+| 잘못된 동작 이슈 | `.github/ISSUE_TEMPLATE/bug.md` |
+| `develop`으로 가는 PR | `.github/PULL_REQUEST_TEMPLATE/develop.md` |
+| `main`으로 가는 PR | `.github/PULL_REQUEST_TEMPLATE/main.md` |
+
 ### CI
 
 - 설정은 `.github/workflows/ci.yml`에 있다. PR을 만들거나 갱신할 때, 그리고 `develop`이나 `main`이 바뀔 때 실행된다.

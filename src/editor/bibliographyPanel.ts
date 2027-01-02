@@ -18,7 +18,7 @@ import { insertCitation } from './citationPicker'
 import { finishComposition, isDuringComposition } from './composition'
 import { openConfirmDialog } from './confirmDialog'
 import { explainRemoval } from './deleteWarning'
-import { createButton, createTextInput } from './elements'
+import { createButton, createIconButton, createTextInput, withFieldIcon } from './elements'
 import { blockNativeUndo, isUndoOrRedo } from './nativeUndo'
 import { createSourceForm, renderRuns, type SourceForm } from './sourceForm'
 
@@ -64,9 +64,11 @@ export function createBibliographyPanel(
   const windowListeners = new AbortController()
 
   const title = document.createElement('h2')
-  const addButton = createTitledButton('추가', '문헌을 새로 넣기')
+  const addButton = createButton('추가', undefined, 'add')
+  addButton.title = '문헌을 새로 넣기'
   addButton.className = 'primary'
-  const closeButton = createTitledButton('닫기', '참고문헌 닫기')
+  const closeButton = createIconButton('닫기', 'dismiss')
+  closeButton.title = '참고문헌 닫기'
   const header = document.createElement('header')
   header.append(title, addButton, closeButton)
 
@@ -78,7 +80,7 @@ export function createBibliographyPanel(
   hint.setAttribute('role', 'status')
   const listView = document.createElement('div')
   listView.className = 'bibliography-list'
-  listView.append(search, list, hint)
+  listView.append(withFieldIcon(search), list, hint)
   element.append(header, listView)
 
   const items = () => [...list.querySelectorAll<HTMLButtonElement>('button[data-id]')]

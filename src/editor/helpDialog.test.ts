@@ -39,66 +39,151 @@ async function openHelp() {
   await vi.waitFor(() => expect(test.dialog()).not.toBeNull())
 }
 
-function close() {
-  test.dialog()!.querySelector('button')!.click()
+const closeButton = () =>
+  test.dialog()!.querySelector<HTMLButtonElement>('.settings-buttons button')!
+const close = () => closeButton().click()
+
+const TITLES = [
+  '예문 쓰기',
+  '참조 넣기',
+  '참고문헌과 인용',
+  '옮기기와 지우기',
+  '글자 모양',
+  '줄 번호',
+  '저장',
+  '한글로 옮기기',
+  '설정',
+]
+
+const tabs = () => [...test.dialog()!.querySelectorAll<HTMLElement>('[role=tab]')]
+const selectedTab = () => tabs().find((tab) => tab.getAttribute('aria-selected') === 'true')!
+const choose = (title: string) => tabs().find((tab) => tab.textContent === title)!.click()
+const shownTopics = () =>
+  [...test.dialog()!.querySelectorAll<HTMLElement>('[role=tabpanel]')].filter((p) => !p.hidden)
+/** 지금 보이는 주제의 내용 */
+const topic = () => shownTopics()[0]!
+const topicWithJosa = () => {
+  choose('참조 넣기')
+  return topic()
 }
+const press = (target: HTMLElement, key: string, repeat = false) =>
+  target.dispatchEvent(
+    new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }),
+  )
 
-const content = () => test.dialog()!.querySelector<HTMLElement>('.reading-content')!
-
-describe('도움말 창', () => {
-  it('버튼을 누르면 정한 묶음을 순서대로 보여 준다', async () => {
+describe('도움말의 주제', () => {
+  it('정한 주제를 순서대로 늘어놓고, "예문 쓰기"만 보여 주며 그 주제에 초점을 둔다', async () => {
     start('문단|')
     await openHelp()
-    const headings = [...test.dialog()!.querySelectorAll('h3')].map((h) => h.textContent)
-    expect(headings).toEqual([
-      '예문 쓰기',
-      '참조 넣기',
-      '저절로 고쳐지는 조사',
-      '참고문헌과 인용',
-      '옮기기와 지우기',
-      '글자 모양',
-      '줄 번호',
-      '저장',
-      '한글로 옮기기',
-      '설정',
-    ])
-    expect(content().textContent).not.toContain('`')
-    expect(document.activeElement).toBe(content())
+    expect(tabs().map((tab) => tab.textContent)).toEqual(TITLES)
+    expect(shownTopics()).toHaveLength(1)
+    expect(topic().querySelector('h3')!.textContent).toBe('예문 쓰기')
+    expect(document.activeElement).toBe(selectedTab())
+    expect(test.dialog()!.textContent).not.toContain('`')
   })
 
-  it('"참조 넣기"에 여러 개 넣기, 여러 개 고르기, 고치기, 지운 예문이 빠지는 것을 알린다', async () => {
+  it('누른 주제 하나만 보여 준다', async () => {
     start('문단|')
     await openHelp()
-    const section = [...content().querySelectorAll('section')].find(
-      (s) => s.querySelector('h3')!.textContent === '참조 넣기',
-    )!
-    const text = section.textContent
-    expect(text).toContain('3~5')
-    expect(text).toContain('Shift+클릭')
-    expect(text).toContain('Ctrl+K')
-    expect(text).toContain('조용히 빠집니다')
+    for (const title of TITLES) {
+      choose(title)
+      expect(shownTopics()).toHaveLength(1)
+      expect(topic().querySelector('h3')!.textContent).toBe(title)
+      expect(selectedTab().textContent).toBe(title)
+    }
   })
 
+  it('↑, ↓로 옮기고 끝에서는 반대쪽 끝으로 이어진다. ←, →는 쓰지 않는다', async () => {
+    start('문단|')
+    await openHelp()
+    press(selectedTab(), 'ArrowUp')
+    expect(selectedTab().textContent).toBe('설정')
+    expect(document.activeElement).toBe(selectedTab())
+    press(selectedTab(), 'ArrowDown')
+    expect(selectedTab().textContent).toBe('예문 쓰기')
+    press(selectedTab(), 'ArrowDown')
+    expect(selectedTab().textContent).toBe('참조 넣기')
+    expect(topic().querySelector('h3')!.textContent).toBe('참조 넣기')
+    press(selectedTab(), 'ArrowRight')
+    expect(selectedTab().textContent).toBe('참조 넣기')
+  })
+
+  it('세로로 놓인 탭으로 알리고, Tab으로는 고른 주제와 그 내용에만 간다', async () => {
+    start('문단|')
+    await openHelp()
+    choose('저장')
+    const list = test.dialog()!.querySelector('[role=tablist]')!
+    expect(list.getAttribute('aria-orientation')).toBe('vertical')
+    expect(list.getAttribute('aria-label')).toBe('도움말의 주제')
+    expect(tabs().filter((tab) => tab.tabIndex === 0)).toEqual([selectedTab()])
+    expect(selectedTab().getAttribute('aria-controls')).toBe(topic().id)
+    expect(topic().getAttribute('aria-labelledby')).toBe(selectedTab().id)
+    expect(topic().tabIndex).toBe(0)
+  })
+
+  it('주제를 바꾸면 맨 위부터 보여 준다', async () => {
+    start('문단|')
+    await openHelp()
+    const content = test.dialog()!.querySelector('.help-content')!
+    content.scrollTop = 50
+    choose('설정')
+    expect(content.scrollTop).toBe(0)
+  })
+
+  it('다른 주제를 보다가 닫았어도 다시 열면 "예문 쓰기"부터 보여 준다', async () => {
+    start('문단|')
+    await openHelp()
+    choose('저장')
+    close()
+    await openHelp()
+    expect(selectedTab().textContent).toBe('예문 쓰기')
+  })
+})
+
+describe('도움말의 글', () => {
   it.each([
+    ['참조 넣기', ['((', '3~5', 'Shift+클릭', 'Ctrl+K', '참조에서 빠집니다', '(2)라벨']],
     ['참고문헌과 인용', ['Ctrl+Shift+K', 'Ctrl+Enter', '(??)', '[추가]']],
-    ['한글로 옮기기', ['참고문헌 목록이 함께', '[목록에 넣기]']],
-    ['설정', ['본문 인용', '[기본 모양으로]']],
+    ['한글로 옮기기', ['참고문헌 목록이 담깁니다', '[목록에 넣기]']],
+    ['설정', ['본문 인용', '{저자}({연도}), 『{제목}』', '[기본 모양으로]']],
   ])('"%s"에 꼭 알아야 할 것을 알린다', async (title, texts) => {
     start('문단|')
     await openHelp()
-    const section = [...content().querySelectorAll('section')].find(
-      (s) => s.querySelector('h3')!.textContent === title,
-    )!
-    for (const text of texts) expect(section.textContent).toContain(text)
+    choose(title)
+    for (const text of texts) expect(topic().textContent).toContain(text)
   })
 
-  it('"저절로 고쳐지는 조사"에 실제로 맞추는 조사를 모두 짝으로 보여 준다', async () => {
+  it('누르는 키와 입력하는 글에만 상자를 쓴다', async () => {
     start('문단|')
     await openHelp()
-    const section = [...content().querySelectorAll('section')].find(
-      (s) => s.querySelector('h3')!.textContent === '저절로 고쳐지는 조사',
-    )!
-    const items = [...section.querySelectorAll('.help-items li')].map((li) => li.textContent)
+    const boxes = [...test.dialog()!.querySelectorAll('kbd')].map((key) => key.textContent)
+    expect(boxes).toContain('Ctrl+Enter')
+    expect(boxes).toContain('1가~다')
+    expect(boxes).not.toContain('(??)')
+    expect(boxes).not.toContain('2010a')
+  })
+
+  it('문장마다 나누어 묶고, 글로 읽을 때는 문장 사이를 띄어 쓴다', async () => {
+    start('문단|')
+    await openHelp()
+    choose('참조 넣기')
+    const items = [...topic().querySelectorAll('li')]
+    const item = items.find((li) => li.textContent.startsWith('지운 예문은'))!
+    expect([...item.children].map((sentence) => sentence.textContent)).toEqual([
+      '지운 예문은 참조에서 빠집니다.',
+      '모두 지우면 (??)로 보입니다.',
+    ])
+    expect(item.textContent).toBe('지운 예문은 참조에서 빠집니다. 모두 지우면 (??)로 보입니다.')
+  })
+})
+
+describe('도움말 창', () => {
+  it('"참조 넣기"의 조사에 실제로 맞추는 조사를 모두 짝으로 보여 준다', async () => {
+    start('문단|')
+    await openHelp()
+    choose('참조 넣기')
+    expect(topic().querySelector('h4')!.textContent).toBe('조사')
+    const items = [...topic().querySelectorAll('.help-items li')].map((li) => li.textContent)
     expect(items).toEqual(JOSA_LABELS)
     expect(items).toContain('(이)거나')
   })
@@ -106,7 +191,7 @@ describe('도움말 창', () => {
   it('조사 목록은 닫힌 채로 시작하고, 개수를 보여 주는 줄을 누르면 펼치고 닫는다', async () => {
     start('문단|')
     await openHelp()
-    const details = () => content().querySelector('details')!
+    const details = () => topicWithJosa().querySelector('details')!
     const summary = () => details().querySelector('summary')!
     expect(summary().textContent).toBe(`조사 목록 보기 (${JOSA_LABELS.length}개)`)
     expect(details().open).toBe(false)
@@ -124,37 +209,30 @@ describe('도움말 창', () => {
   it('조사 목록을 펼치는 줄에서 Enter를 누르고 있어도 이어서 열고 닫지 않는다', async () => {
     start('문단|')
     await openHelp()
-    const summary = content().querySelector('summary')!
-    const press = (repeat: boolean) =>
-      summary.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true }),
-      )
-    expect(press(false)).toBe(true)
-    expect(press(true)).toBe(false)
+    const summary = topicWithJosa().querySelector('summary')!
+    expect(press(summary, 'Enter')).toBe(true)
+    expect(press(summary, 'Enter', true)).toBe(false)
   })
 
   it('누르고 있는 키로 이어서 스크롤할 수 있고, 버튼은 이어서 눌리지 않는다', async () => {
     start('문단|')
     await openHelp()
-    const press = (target: HTMLElement, key: string, repeat: boolean) =>
-      target.dispatchEvent(
-        new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }),
-      )
     const isBlocked = (target: HTMLElement, key: string) => {
-      press(target, key, false)
+      press(target, key)
       return !press(target, key, true)
     }
-    expect(isBlocked(content(), 'ArrowDown')).toBe(false)
-    expect(isBlocked(test.dialog()!.querySelector('button')!, 'Enter')).toBe(true)
+    expect(isBlocked(topic(), 'ArrowDown')).toBe(false)
+    expect(isBlocked(closeButton(), 'Enter')).toBe(true)
   })
 
-  it('제목이나 빈 곳을 눌러 초점이 창으로 가도 키보드로 스크롤할 수 있게 글로 돌아온다', async () => {
+  it('제목이나 빈 곳을 눌러 초점이 창으로 가도 키보드로 계속 쓸 수 있게 고른 주제로 돌아온다', async () => {
     start('문단|')
     await openHelp()
+    choose('저장')
     const dialog = test.dialog()!
     dialog.tabIndex = -1 // jsdom은 속성이 없는 창에 초점을 두지 못한다.
     dialog.focus()
-    expect(document.activeElement).toBe(content())
+    expect(document.activeElement).toBe(selectedTab())
   })
 
   it.each([
@@ -226,7 +304,9 @@ describe('도움말 창', () => {
     expect(text).not.toContain('업데이트')
     for (const { version } of UPDATE_NOTES) expect(text).not.toContain(version)
     expect(test.dialog()!.querySelectorAll('a')).toHaveLength(0)
-    const buttons = [...test.dialog()!.querySelectorAll('button')].map((b) => b.textContent)
+    const buttons = [...test.dialog()!.querySelectorAll('button:not([role=tab])')].map(
+      (button) => button.textContent,
+    )
     expect(buttons).toEqual(['닫기'])
   })
 })

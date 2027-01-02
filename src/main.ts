@@ -1,5 +1,6 @@
 import './style.css'
 import { createBibliographyPanel } from './editor/bibliographyPanel'
+import { placeBibliographyPanel } from './editor/bibliographyPanelPlacement'
 import { createEditor } from './editor/createEditor'
 import { createFileBar } from './editor/fileBar'
 import { openHelpOnFirstVisit } from './editor/helpDialog'
@@ -9,7 +10,9 @@ import { openUpdatesOnNewVersion } from './editor/updateDialog'
 import { createToolbar } from './editor/toolbar'
 import {
   loadBibliographyPanelShown,
+  loadBibliographyPanelWidth,
   saveBibliographyPanelShown,
+  saveBibliographyPanelWidth,
 } from './storage/bibliographyPanelChoice'
 import { browserFiles } from './storage/browserFiles'
 import { browserRecovery } from './storage/browserRecovery'
@@ -22,7 +25,15 @@ const bibliographyPanel = createBibliographyPanel(
   editor,
   loadBibliographyPanelShown(),
 )
-bibliographyPanel.onToggle(saveBibliographyPanelShown)
+const panelPlacement = placeBibliographyPanel(
+  findElement('#bibliography-panel'),
+  findElement('#editor'),
+  { chosenWidth: loadBibliographyPanelWidth(), onChooseWidth: saveBibliographyPanelWidth },
+)
+bibliographyPanel.onToggle((isShown) => {
+  panelPlacement.update()
+  saveBibliographyPanelShown(isShown)
+})
 const documentFile = createFileBar(findElement('#file-bar'), editor, browserFiles, {
   confirmOpen: bibliographyPanel.confirmOpen,
 })

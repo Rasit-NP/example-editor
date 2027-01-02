@@ -15,7 +15,7 @@ import {
   type SourceValues,
   type TextField,
 } from '../bibliography/source'
-import { createButton, createTextInput } from './elements'
+import { createButton, createTextInput, withFieldIcon } from './elements'
 import { createId } from './exampleIds'
 
 interface SourceFormOptions {
@@ -331,7 +331,7 @@ function createRow(id: string, name: string, control: HTMLElement, isNeeded = fa
   label.htmlFor = id
   label.append(...createFieldTitle(name, isNeeded))
   control.id = id
-  row.append(label, control)
+  row.append(label, control instanceof HTMLSelectElement ? withFieldIcon(control) : control)
   return row
 }
 

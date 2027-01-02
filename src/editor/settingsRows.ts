@@ -2,7 +2,7 @@ import type { CitationSettingKey } from '../bibliography/settings'
 import type { FormatKey, JoinerKey } from '../numbering/settings'
 import type { DocumentSettings } from '../storage/documentSettings'
 import { isDuringComposition } from './composition'
-import { createTextInput } from './elements'
+import { createTextInput, withFieldIcon } from './elements'
 
 /** 설정의 줄이 창과 주고받는 것 */
 export interface RowContext {
@@ -117,7 +117,7 @@ export function addRow(dom: HTMLElement, id: string, name: string, control: HTML
   label.htmlFor = id
   label.textContent = name
   control.id = id
-  row.append(label, control)
+  row.append(label, control instanceof HTMLSelectElement ? withFieldIcon(control) : control)
   dom.append(row)
   return row
 }

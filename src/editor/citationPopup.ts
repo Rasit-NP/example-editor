@@ -9,7 +9,7 @@ import type { Source } from '../bibliography/source'
 import { isCtrlK, revealRow, showAnchoredPopup, type Anchor } from './anchoredPopup'
 import type { CitationAttrs } from './citation'
 import { isDuringComposition } from './composition'
-import { createButton, createTextInput } from './elements'
+import { createButton, createTextInput, withFieldIcon } from './elements'
 import { blockNativeUndo, isUndoOrRedo } from './nativeUndo'
 import { renderRuns } from './sourceForm'
 
@@ -95,7 +95,7 @@ export function createCitationPopup(options: PopupOptions): CitationPopup {
   const message = document.createElement('p')
   message.setAttribute('role', 'status')
 
-  dom.append(input, list, pickedList, message, styles)
+  dom.append(withFieldIcon(input), list, pickedList, message, styles)
 
   let visible: readonly Source[] = []
   /** Ctrl이나 Shift로 고른 문헌. 고른 순서대로다. 검색어를 바꿔도 남는다. */
