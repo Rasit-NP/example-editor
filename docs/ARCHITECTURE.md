@@ -80,7 +80,8 @@ src/
  │                - 참조와 인용이 함께 쓰는 것: 목록을 열고 넣고 고치기 (`inlinePicker.ts`), 커서 옆의 창 (`anchoredPopup.ts`), 칩 (`chipNodeView.ts`)
  │                - 참조 선택 팝업, 삭제 경고, 도움말 창, 업데이트 알림 창과 업데이트 내역 창, 복사와 붙여넣기 id 규칙
  │                - 설정 창: 창과 갈래 바꾸기 (`settingsDialog.ts`), 갈래마다의 내용 (`settingsNumberingSection.ts`, `settingsCitationSection.ts`, `settingsTemplateSection.ts`), 갈래들이 함께 쓰는 줄과 글 (`settingsRows.ts`)
- │                - 화면이 함께 쓰는 것: 버튼과 글 입력 칸 만들기 (`elements.ts`), 아이콘 (`icons.ts`), 한글 조합을 살피고 끝내기 (`composition.ts`)
+ │                - 읽는 창의 틀 (`readingDialog.ts`): 도움말, 업데이트 알림, 업데이트 내역
+ │                - 화면이 함께 쓰는 것: 갈래를 골라 하나만 보여 주는 탭 (`tabs.ts`, 설정과 도움말), 버튼과 글 입력 칸 만들기 (`elements.ts`), 아이콘 (`icons.ts`), 한글 조합을 살피고 끝내기 (`composition.ts`)
  │                - 업데이트 알림과 업데이트 내역의 내용 (`updateNotes.md`)
  │                - 도구 모음 (`toolbar.ts`), 화면 위에 붙어 있는 줄의 높이 재기 (`topBar.ts`)
  │                - 파일 줄, 파일의 문서를 읽고 바꿔 넣기
