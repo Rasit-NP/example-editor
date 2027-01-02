@@ -3,7 +3,7 @@
  * 값은 여기에만 적고, 아래의 규칙은 변수만 쓴다. 쓰는 규칙은 `docs/ARCHITECTURE.md`에 있다.
  */
 html {
-  /* 강조: 가장 중요한 버튼(`primary`), 초점이 있는 입력 칸, 넣는 버튼의 아이콘 */
+  /* 강조: 가장 중요한 버튼(`primary`), 초점이 있는 입력 칸, 넣는 버튼의 아이콘, 끄는 동안 보이는 선 */
   --accent: #0f6cbd;
   --accent-strong: #115ea3;
   --accent-pressed: #0c3b5e;
@@ -225,6 +225,7 @@ button.icon-only {
 /* 키보드로 옮긴 초점. 글을 쓰는 칸은 아래쪽의 선으로 알린다. */
 button:focus-visible,
 summary:focus-visible,
+.panel-resizer:focus-visible,
 input:is([type='radio'], [type='checkbox']):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
@@ -543,8 +544,13 @@ input:is([type='radio'], [type='checkbox']) {
   }
 }
 
+/*
+ * 참고문헌 패널에 닿지 않게 `--shift`만큼 왼쪽으로 비켜난다(`bibliographyPanelPlacement.ts`). 통째로 옮겨서
+ * 폭과 줄이 접히는 자리는 그대로다.
+ */
 #editor {
   position: relative;
+  left: calc(-1 * var(--shift, 0px));
   max-width: 800px;
   margin: 0 auto;
 }
@@ -578,6 +584,10 @@ input:is([type='radio'], [type='checkbox']) {
 
 /* 인쇄하면 줄이 접히는 자리가 화면과 달라져서 번호가 맞지 않는다. */
 @media print {
+  #editor {
+    left: 0;
+  }
+
   .line-numbers {
     display: none;
   }
@@ -856,21 +866,18 @@ input:is([type='radio'], [type='checkbox']) {
 }
 
 /*
- * 참고문헌 패널. 글의 오른쪽에 뜨고, 글을 스크롤해도 제자리에 있다. 글 위에 겹치는 요소라 글의 폭과 줄은 바뀌지 않는다.
- * 글(가운데의 800px) 옆의 빈 곳에 맞추고, 빈 곳이 좁으면 오른쪽 끝에 붙어 글 위로 겹친다.
+ * 참고문헌 패널. 창의 오른쪽 끝에 뜨고, 글을 스크롤해도 제자리에 있다. 너비와, 글이 비켜나는 거리는
+ * `bibliographyPanelLayout.ts`에서 정한다. 글이 더 비켜날 곳이 없으면 글 위에 겹친다.
  */
 #bibliography-panel {
-  --beside: calc(50% - 400px);
   position: fixed;
   top: calc(var(--top-bar-height) + 12px);
-  right: max(12px, var(--beside) - 412px);
+  right: 12px;
   bottom: 12px;
   z-index: 1;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  width: clamp(320px, var(--beside) - 24px, 400px);
-  max-width: calc(100% - 24px);
   border-radius: var(--large-radius);
   background: var(--surface);
   box-shadow: var(--panel-shadow);
@@ -879,6 +886,29 @@ input:is([type='radio'], [type='checkbox']) {
 #bibliography-panel[hidden],
 #bibliography-panel [hidden] {
   display: none;
+}
+
+/* 너비를 바꾸는 왼쪽 가장자리. 마우스를 올리거나 끄는 동안, 키보드 초점이 있을 때만 보인다. */
+.panel-resizer {
+  position: absolute;
+  top: var(--large-radius);
+  bottom: var(--large-radius);
+  left: -6px;
+  width: 12px;
+  border-radius: var(--radius);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.panel-resizer::before {
+  content: '';
+  position: absolute;
+  inset: 0 4px;
+  border-radius: 2px;
+}
+
+.panel-resizer:is(:hover, .resizing, :focus-visible)::before {
+  background: var(--accent);
 }
 
 #bibliography-panel header {
