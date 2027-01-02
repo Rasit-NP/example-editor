@@ -79,7 +79,7 @@ src/
  │                - 참조와 인용이 함께 쓰는 것: 목록을 열고 넣고 고치기 (`inlinePicker.ts`), 커서 옆의 창 (`anchoredPopup.ts`), 칩 (`chipNodeView.ts`)
  │                - 참조 선택 팝업, 삭제 경고, 도움말 창, 업데이트 알림 창과 업데이트 내역 창, 복사와 붙여넣기 id 규칙
  │                - 설정 창: 창과 갈래 바꾸기 (`settingsDialog.ts`), 갈래마다의 내용 (`settingsNumberingSection.ts`, `settingsCitationSection.ts`, `settingsTemplateSection.ts`), 갈래들이 함께 쓰는 줄과 글 (`settingsRows.ts`)
- │                - 화면이 함께 쓰는 것: 버튼과 글 입력 칸 만들기 (`elements.ts`), 한글 조합을 살피고 끝내기 (`composition.ts`)
+ │                - 화면이 함께 쓰는 것: 버튼과 글 입력 칸 만들기 (`elements.ts`), 아이콘 (`icons.ts`), 한글 조합을 살피고 끝내기 (`composition.ts`)
  │                - 업데이트 알림과 업데이트 내역의 내용 (`updateNotes.md`)
  │                - 도구 모음 (`toolbar.ts`), 화면 위에 붙어 있는 줄의 높이 재기 (`topBar.ts`)
  │                - 파일 줄, 파일의 문서를 읽고 바꿔 넣기
@@ -92,6 +92,19 @@ src/
 파일을 고르고 읽고 쓰는 방법은 `FileAccess` 인터페이스(`storage/fileAccess.ts`) 뒤에 숨긴다. 나중에 실행 파일(D-31)이나 서버로 바꿀 때 에디터를 건드리지 않기 위해서다.
 열기와 저장의 절차와 저장하지 않은 변경의 판단은 화면 없이 `storage/documentFile.ts`에 둔다.
 복구본을 남기고 되살리는 절차는 `storage/recovery.ts`에, 어느 탭의 복구본인지 가리는 규칙은 `storage/recoveryStore.ts`에 둔다. IndexedDB와 Web Locks API는 `storage/browserRecovery.ts`에서만 쓴다.
+
+### 화면의 모양 (D-99, D-100, D-101)
+
+- 색, 그림자, 글자 크기, 버튼과 입력 칸의 크기, 모서리의 값은 `src/style.css` 맨 위의 변수에만 적는다. 변수마다 어디에 쓰는지도 그곳에 있다.
+- 새 화면을 만들 때 지킬 규칙:
+  - 값을 직접 쓰지 않고 변수를 쓴다. 맞는 색이 없으면 Fluent 2의 밝은 테마에서 골라 변수로 더한다. 글자와 바탕의 명암비는 4.5:1 이상이어야 한다.
+  - 글자 크기는 변수에 있는 네 단계만 쓴다.
+  - 버튼, 글 입력 칸, 아이콘이 붙은 칸은 `elements.ts`의 함수로 만든다. 버튼은 아무 class가 없으면 테두리 없는 보통 버튼이고, 창의 버튼은 테두리가 저절로 생긴다. 한 화면에서 가장 중요한 버튼 하나에만 `primary`, 지우는 버튼에 `danger`를 붙인다.
+  - 키보드로 옮긴 초점은 모든 버튼에서 같은 선으로 보인다. 화면마다 따로 정하지 않는다.
+- 본문의 글꼴, 글자 크기, 줄 간격, 폭과 참조, 인용의 좌우 여백은 줄이 접히는 자리와 줄 번호를 정한다. 겉모양을 바꿀 때 건드리지 않고, 편집 영역의 규칙을 고쳤으면 창의 폭을 바꿔 가며 앞뒤의 줄 번호를 견준다.
+- 파일 줄과 도구 모음은 들어가지 않는 폭부터 줄을 나눈다. 버튼이나 글을 더하거나 바꾸면 오류가 있고 복사했다는 글이 보일 때의 폭을 다시 재서, 나누는 폭과 `--top-bar-height`를 함께 고친다.
+- 아이콘은 `@fluentui/svg-icons`의 20px regular에서 쓰는 것만 `editor/icons.ts`에 옮겨 둔다. 패키지는 설치하지 않는다. 더할 때는 그 패키지에서 `<이름>_20_regular.svg`의 `path`를 `PATHS`에 같은 이름으로 옮긴다. 아이콘은 화면 낭독기가 읽지 않으므로, 아이콘만 있는 버튼은 `createIconButton`으로 만들어 이름을 붙인다.
+- 아이콘의 라이선스 고지는 `public/THIRD-PARTY-NOTICES.txt`에 있다. `public/`의 파일은 빌드할 때 `dist/`에 그대로 들어간다.
 
 ## 4. 번호 계산
 
@@ -189,6 +202,7 @@ src/
 | 언어 | TypeScript |
 | 빌드 | Vite |
 | 에디터 | Tiptap (ProseMirror 기반) |
+| 겉모양 | Fluent 2의 규칙과 아이콘. 컴포넌트 라이브러리는 쓰지 않는다 (D-99) |
 | 테스트 | Vitest |
 | 서버 | 없음 (D-20) |
 
