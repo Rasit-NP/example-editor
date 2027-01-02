@@ -4,6 +4,7 @@ import type { FileAccess } from '../storage/fileAccess'
 import { finishComposition } from './composition'
 import { openConfirmDialog, openNoticeDialog } from './confirmDialog'
 import { createButton } from './elements'
+import type { IconName } from './icons'
 
 interface FileBarOptions {
   /** 중단하면 창에서 받던 키와 경고를 그만둔다. */
@@ -30,14 +31,19 @@ export function createFileBar(
     })
   }
 
-  const addButton = (label: string, title: string, command: Command) => {
-    const button = createButton(label, () => run(command))
+  const addButton = (icon: IconName, label: string, title: string, command: Command) => {
+    const button = createButton(label, () => run(command), icon)
     button.title = title
     element.append(button)
   }
-  addButton('열기', '파일 열기 (Ctrl+O)', 'open')
-  addButton('저장', '파일에 저장 (Ctrl+S)', 'save')
-  addButton('다른 이름으로 저장', '위치와 이름을 새로 골라 저장 (Ctrl+Shift+S)', 'saveAs')
+  addButton('folder_open', '열기', '파일 열기 (Ctrl+O)', 'open')
+  addButton('save', '저장', '파일에 저장 (Ctrl+S)', 'save')
+  addButton(
+    'save_edit',
+    '다른 이름으로 저장',
+    '위치와 이름을 새로 골라 저장 (Ctrl+Shift+S)',
+    'saveAs',
+  )
   // 버튼을 눌러도 편집기의 커서가 사라지지 않게 한다.
   element.addEventListener('mousedown', (event) => event.preventDefault())
 

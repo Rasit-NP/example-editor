@@ -8,6 +8,7 @@ import { createButton } from './elements'
 import { addSubExample, insertExample } from './exampleCommands'
 import { runCommand } from './exampleKeymap'
 import { openHelpDialog } from './helpDialog'
+import type { IconName } from './icons'
 import { getBrokenPositions, selectNextBroken } from './reference'
 import { openReferencePicker } from './referencePicker'
 import { openSettingsDialog } from './settingsDialog'
@@ -47,12 +48,19 @@ export function createToolbar(
     element.append(group)
     return group
   }
-  const addButton = (parent: HTMLElement, label: string, title: string, action: () => void) => {
-    const button = createButton(label, () => {
+  const addButton = (
+    parent: HTMLElement,
+    icon: IconName,
+    label: string,
+    title: string,
+    action: () => void,
+  ) => {
+    const press = () => {
       // 참조 목록, 설정 창, 도움말 창, 업데이트 내역 창은 열리면서 초점을 가져가므로 편집기에 먼저 초점을 둔다.
       editor.view.focus()
       action()
-    })
+    }
+    const button = createButton(label, press, icon)
     button.title = title
     parent.append(button)
     return button
@@ -60,47 +68,65 @@ export function createToolbar(
   const run = (command: Command) => () => runCommand(editor.view, command)
 
   const insertGroup = addGroup('예문과 참조 넣기')
-  addButton(insertGroup, '예문', '새 예문 넣기 (Ctrl+Enter)', run(insertExample))
+  insertGroup.classList.add('insert')
+  addButton(insertGroup, 'text_number_list_ltr', '예문', '새 예문 넣기 (Ctrl+Enter)', run(insertExample))
   const subExampleButton = addButton(
     insertGroup,
+    'text_bullet_list_tree',
     '하위 예문',
     '하위 예문 추가 (Alt+Enter)',
     run(addSubExample),
   )
-  addButton(insertGroup, '참조', '참조 넣기 (Ctrl+K)', run(openReferencePicker))
+  addButton(insertGroup, 'link', '참조', '참조 넣기 (Ctrl+K)', run(openReferencePicker))
 
   const viewGroup = addGroup('참고문헌과 줄 번호 보기')
-  const bibliographyButton = addButton(viewGroup, '참고문헌', '오른쪽의 참고문헌 열고 닫기', () => {
-    void finishComposition(editor.view).then(() => bibliographyPanel?.toggle())
-  })
+  const bibliographyButton = addButton(
+    viewGroup,
+    'library',
+    '참고문헌',
+    '오른쪽의 참고문헌 열고 닫기',
+    () => void finishComposition(editor.view).then(() => bibliographyPanel?.toggle()),
+  )
   // 쓰던 문헌이 있으면 닫지 않을 수도 있으므로, 실제로 열리고 닫힌 다음에 바꾼다.
   const showBibliographyPressed = (isShown: boolean) =>
     bibliographyButton.setAttribute('aria-pressed', `${isShown}`)
   showBibliographyPressed(bibliographyPanel?.isShown() ?? false)
   bibliographyPanel?.onToggle(showBibliographyPressed)
-  const lineNumbersButton = addButton(viewGroup, '줄 번호', '왼쪽의 줄 번호 켜고 끄기', () => {
-    isLineNumbersShown = !isLineNumbersShown
-    showPressed()
-    onToggleLineNumbers?.(isLineNumbersShown)
-  })
+  const lineNumbersButton = addButton(
+    viewGroup,
+    'number_symbol_square',
+    '줄 번호',
+    '왼쪽의 줄 번호 켜고 끄기',
+    () => {
+      isLineNumbersShown = !isLineNumbersShown
+      showPressed()
+      onToggleLineNumbers?.(isLineNumbersShown)
+    },
+  )
   const showPressed = () => lineNumbersButton.setAttribute('aria-pressed', `${isLineNumbersShown}`)
   showPressed()
 
   const documentGroup = addGroup('설정과 복사')
-  addButton(documentGroup, '설정', '번호, 참조, 인용, 참고문헌의 표기 바꾸기', () =>
+  addButton(documentGroup, 'settings', '설정', '번호, 참조, 인용, 참고문헌의 표기 바꾸기', () =>
     openSettingsDialog(editor, onChooseSettings),
   )
-  addButton(documentGroup, '전체 복사', '한글에 붙여 넣을 수 있게 문서 전체와 참고문헌을 복사', () => {
-    void copyDocument(editor).then((isCopied) => {
-      if (isCopied) showCopied()
-    })
-  })
+  addButton(
+    documentGroup,
+    'copy',
+    '전체 복사',
+    '한글에 붙여 넣을 수 있게 문서 전체와 참고문헌을 복사',
+    () => {
+      void copyDocument(editor).then((isCopied) => {
+        if (isCopied) showCopied()
+      })
+    },
+  )
 
   const helpGroup = addGroup('도움말과 업데이트 내역')
-  addButton(helpGroup, '도움말', '쓰는 방법과 단축키 보기', () => {
+  addButton(helpGroup, 'question_circle', '도움말', '쓰는 방법과 단축키 보기', () => {
     void finishComposition(editor.view).then(() => openHelpDialog(editor))
   })
-  addButton(helpGroup, '업데이트 내역', '버전마다 바뀐 것 보기', () => {
+  addButton(helpGroup, 'history', '업데이트 내역', '버전마다 바뀐 것 보기', () => {
     void finishComposition(editor.view).then(() => openUpdateHistory(editor))
   })
 
@@ -108,8 +134,16 @@ export function createToolbar(
   status.className = 'copy-status'
   status.setAttribute('role', 'status')
   element.append(status)
-  const brokenButton = addButton(element, '', '다음 오류 참조나 인용으로 이동', run(selectNextBroken))
+  const brokenButton = addButton(
+    element,
+    'error_circle',
+    '',
+    '다음 오류 참조나 인용으로 이동',
+    run(selectNextBroken),
+  )
   brokenButton.className = 'broken-references'
+  const brokenLabel = document.createElement('span')
+  brokenButton.append(brokenLabel)
 
   let hideTimer: ReturnType<typeof setTimeout> | undefined
   const showCopied = () => {
@@ -125,7 +159,7 @@ export function createToolbar(
     subExampleButton.disabled = !addSubExample(editor.state)
     const { length } = getBrokenPositions(editor.state)
     const label = `오류 ${length}개`
-    if (brokenButton.textContent !== label) brokenButton.textContent = label
+    if (brokenLabel.textContent !== label) brokenLabel.textContent = label
     brokenButton.disabled = length === 0
   }
   editor.on('transaction', update)
