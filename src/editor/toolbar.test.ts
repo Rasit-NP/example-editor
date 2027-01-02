@@ -52,6 +52,16 @@ describe('createToolbar', () => {
     expect(rest).toEqual([])
   })
 
+  it('모든 버튼의 글자 앞에 화면 낭독기가 읽지 않는 아이콘을 둔다', () => {
+    open('문단|')
+    const buttons = [...toolbar.querySelectorAll('button')]
+    expect(buttons).toHaveLength(10)
+    for (const element of buttons) {
+      expect(element.firstElementChild!.matches('svg[aria-hidden="true"]')).toBe(true)
+      expect(element.textContent).not.toBe('')
+    }
+  })
+
   it('[예문]은 커서 아래에 빈 예문을 넣고 커서를 그 안에 둔다', () => {
     open('문|단', '다음')
     button('예문').click()

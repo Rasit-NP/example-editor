@@ -1,6 +1,6 @@
 import { isCtrlK, revealRow, showAnchoredPopup, type Anchor } from './anchoredPopup'
 import { isDuringComposition } from './composition'
-import { createTextInput } from './elements'
+import { createTextInput, withFieldIcon } from './elements'
 import { filterTargets, formatNumbers, parseNumbers, type ReferenceTarget } from './referenceTargets'
 
 const MAX_HEIGHT = 360
@@ -51,7 +51,7 @@ export function createReferencePopup(options: PopupOptions): ReferencePopup {
   const message = document.createElement('p')
   message.setAttribute('role', 'status')
 
-  dom.append(input, list, message)
+  dom.append(withFieldIcon(input), list, message)
 
   let targets: readonly ReferenceTarget[] = []
   let visible: readonly ReferenceTarget[] = []

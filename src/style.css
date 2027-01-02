@@ -1,79 +1,184 @@
 /*
- * 두 번 이상 쓰는 색. 값은 여기에만 적고, 한 번만 쓰는 색은 쓰는 자리에 바로 적는다.
- * 비슷해 보여도 값이 다르면 다른 색이다. 하나로 합치면 화면이 바뀐다.
+ * 화면의 색과 크기. Microsoft의 디자인 시스템인 Fluent 2의 밝은 테마를 따른다.
+ * 값은 여기에만 적고, 아래의 규칙은 변수만 쓴다. 쓰는 규칙은 `docs/ARCHITECTURE.md`에 있다.
  */
 html {
-  /* 강조: 가장 중요한 버튼(`primary`), 초점, 켜져 있거나 고른 것 */
-  --accent: #1a73e8;
-  --accent-strong: #1558b0;
-  --accent-background: #e8f0fe;
-  --accent-background-strong: #d2e3fc;
-  --accent-outline: #8ab4f8;
+  /* 강조: 가장 중요한 버튼(`primary`), 초점이 있는 입력 칸, 넣는 버튼의 아이콘 */
+  --accent: #0f6cbd;
+  --accent-strong: #115ea3;
+  --accent-pressed: #0c3b5e;
 
-  /* 경고: 지우는 버튼, 오류 참조, 쓸 수 없는 글. `--notice`는 오류는 아니지만 눈에 띄어야 하는 글 */
-  --danger: #c5221f;
-  --danger-background: #fde4e1;
-  --notice: #b3470a;
+  /* 켜져 있거나 고른 것, 참조와 인용 */
+  --selected-background: #ebf3fc;
+  --selected-background-strong: #cfe4fa;
+  --chip-text: #0f548c;
 
-  /* 글자. `--filled-text`는 색을 채운 버튼 위의 글자 */
-  --muted-text: #666;
-  --disabled-text: #888;
+  /* 글자. `--subtle-text`는 누를 수 없는 글자, 줄 번호, 입력 칸의 안내. `--filled-text`는 색을 채운 버튼의 글자 */
+  --text: #242424;
+  --muted-text: #616161;
+  --subtle-text: #707070;
   --filled-text: #fff;
+  --icon: #424242;
+  --disabled-icon: #bdbdbd;
 
-  /* 바탕. `--dialog-shade`는 창의 그림자와, 묻는 창 뒤를 가리는 색 */
+  /* 지우는 버튼, 쓸 수 없는 글을 쓴 칸의 테두리 */
+  --danger: #c50f1f;
+  --danger-strong: #b10e1c;
+  --danger-pressed: #960b18;
+
+  /* 오류 */
+  --error-text: #b10e1c;
+  --error-background: #fdf3f4;
+  --error-background-strong: #f6d1d5;
+  --error-border: #eeacb2;
+
+  /* 저장하지 않은 변경처럼 오류는 아니지만 눈에 띄어야 하는 글과 그 앞의 점, 끝났다고 알리는 글 */
+  --notice-text: #8a3707;
+  --notice-mark: #da3b01;
+  --success-text: #0e700e;
+
+  /* 바탕. `--page-background`는 글 뒤의 바탕이고, 옅게 구분하는 자리에도 쓴다. */
   --surface: #fff;
+  --page-background: #f5f5f5;
   --hover-background: #f0f0f0;
-  --dialog-shade: rgb(0 0 0 / 30%);
+  --pressed-background: #e0e0e0;
 
-  /* 선: 버튼과 입력 칸의 테두리, 그보다 옅은 테두리와 세로선, 가로로 나누는 선 */
-  --border: #bbb;
-  --soft-border: #ccc;
-  --divider: #ddd;
+  /* 선: 버튼과 입력 칸의 테두리, 입력 칸의 아래쪽, 나누는 선, 키보드로 옮긴 초점 */
+  --border: #d1d1d1;
+  --field-line: #616161;
+  --divider: #e0e0e0;
+  --focus: #000;
+
+  /* 그림자: 글, 패널, 목록, 창의 순서로 높이 떠 있다. `--dialog-shade`는 묻는 창 뒤를, `--light-shade`는 설정 창 뒤를 가리는 색 */
+  --page-shadow: 0 0 2px rgb(0 0 0 / 12%), 0 1px 2px rgb(0 0 0 / 14%);
+  --panel-shadow: 0 0 2px rgb(0 0 0 / 12%), 0 4px 8px rgb(0 0 0 / 14%);
+  --popup-shadow: 0 0 2px rgb(0 0 0 / 12%), 0 8px 16px rgb(0 0 0 / 14%);
+  --dialog-shadow: 0 0 8px rgb(0 0 0 / 12%), 0 32px 64px rgb(0 0 0 / 14%);
+  --dialog-shade: rgb(0 0 0 / 40%);
+  --light-shade: rgb(0 0 0 / 16%);
+
+  /* 글자 크기: 창의 제목 / 패널과 절의 제목 / 버튼, 입력 칸, 목록, 안내 / 상태, 도움 글, 줄 번호. 본문에는 쓰지 않는다. */
+  --title-size: 20px;
+  --heading-size: 16px;
+  --body-size: 14px;
+  --small-size: 12px;
+
+  /* 버튼과 입력 칸의 높이와 모서리. 목록 안의 작은 버튼은 `--small-control-height`, 패널과 목록과 창의 모서리는 `--large-radius` */
+  --control-height: 32px;
+  --small-control-height: 28px;
+  --radius: 4px;
+  --large-radius: 8px;
 }
 
 /*
- * 파일 줄(48px)과 도구 모음의 높이. 버튼이 한 줄에 들어가지 않는 좁은 창에서는 도구 모음을 두 줄로 나눈다.
+ * 파일 줄과 도구 모음의 높이. 한 줄에 들어가지 않는 폭부터 도구 모음을 두 줄로 나누고, 더 좁으면 저장
+ * 상태도 버튼 아래로 내린다. 나뉘는 폭은 아래 "파일 줄과 도구 모음"의 규칙과 같아야 한다.
  * 스크립트는 화면에서 높이를 잰다(`topBar.ts`).
  */
 html {
-  --top-bar-height: 96px;
+  --top-bar-height: 89px;
   /* 화살표 키로 커서를 옮길 때처럼 브라우저가 화면을 넘길 때도 커서가 파일 줄과 도구 모음에 가리지 않게 한다. */
   scroll-padding: calc(var(--top-bar-height) + 16px) 0 24px;
 }
 
-@media (max-width: 816px) {
+@media (max-width: 1180px) {
   html {
-    --top-bar-height: 132px;
+    --top-bar-height: 125px;
   }
 }
 
+@media (max-width: 940px) {
+  html {
+    --top-bar-height: 149px;
+  }
+}
+
+/* 글자 크기와 줄 간격은 본문의 것이다. 바꾸면 본문의 줄이 접히는 자리와 줄 번호가 달라진다. */
 body {
   margin: 0;
-  background: #f3f3f3;
-  color: #1a1a1a;
+  background: var(--page-background);
+  color: var(--text);
   font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
   line-height: 1.7;
 }
 
+/* 본문이 아닌 화면의 글자 */
+#top-bar,
+#bibliography-panel,
+.reference-popup,
+.confirm-dialog,
+.settings-dialog {
+  font-size: var(--body-size);
+  line-height: 20px;
+}
+
+/* 글자색을 따르는 아이콘. 글자와 다른 색은 버튼의 규칙에서 정한다. */
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: currentcolor;
+}
+
 /*
- * 모든 버튼의 바탕이 되는 모양. 여백, 글자 크기, 켜짐과 누를 수 없음, `danger`는 자리마다 달라서 그 자리의 규칙에 둔다.
+ * 모든 버튼의 바탕이 되는 모양. 평소에는 테두리와 바탕이 없다.
  * 자리의 규칙이 이기도록 우선순위를 낮게 두고 앞에 적는다.
  */
 button {
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-height);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
   color: inherit;
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+button:has(> .icon) {
+  padding: 0 9px 0 7px;
+}
+
+button .icon {
+  color: var(--icon);
 }
 
 button:hover {
   background: var(--hover-background);
 }
 
+button:active {
+  background: var(--pressed-background);
+}
+
+button:disabled {
+  background: transparent;
+  color: var(--subtle-text);
+  cursor: default;
+}
+
+button:disabled .icon {
+  color: var(--disabled-icon);
+}
+
+/* 창, 문헌의 칸, 인용 목록의 버튼은 테두리를 둔다. */
+.confirm-dialog button,
+.settings-dialog button,
+.source-form button,
+.citation-popup button {
+  border-color: var(--border);
+}
+
+/* 가장 중요한 버튼 */
 button.primary {
-  border-color: var(--accent);
+  border-color: transparent;
   background: var(--accent);
   color: var(--filled-text);
 }
@@ -82,34 +187,93 @@ button.primary:hover {
   background: var(--accent-strong);
 }
 
-/* 키보드로 옮긴 초점. 파일 줄과 도구 모음은 브라우저의 표시를 그대로 쓰고, 묻는 창은 그 자리에서 따로 정한다. */
-.citation-popup button:focus-visible,
-#bibliography-panel button:focus-visible,
-#bibliography-panel li input:focus-visible,
-.settings-dialog button:focus-visible {
-  outline: 2px solid var(--accent);
+button.primary:active {
+  background: var(--accent-pressed);
+}
+
+button.primary .icon {
+  color: inherit;
+}
+
+button.primary:disabled {
+  border-color: var(--divider);
+  background: var(--page-background);
+  color: var(--subtle-text);
+}
+
+/* 지우거나 버리는 버튼 */
+button.danger {
+  border-color: transparent;
+  background: var(--danger);
+  color: var(--filled-text);
+}
+
+button.danger:hover {
+  background: var(--danger-strong);
+}
+
+button.danger:active {
+  background: var(--danger-pressed);
+}
+
+/* 이름을 화면 낭독기에만 알리고 아이콘만 보이는 버튼 */
+button.icon-only {
+  width: var(--control-height);
+  padding: 0;
+}
+
+/* 키보드로 옮긴 초점. 글을 쓰는 칸은 아래쪽의 선으로 알린다. */
+button:focus-visible,
+summary:focus-visible,
+input:is([type='radio'], [type='checkbox']):focus-visible {
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
 /*
- * 모든 입력 칸과 고르는 칸의 바탕이 되는 모양. 크기와 여백은 그 자리의 규칙에 둔다.
- * 인용의 모양을 고르는 동그란 단추는 브라우저의 모양을 그대로 쓴다. `:where`는 우선순위를 높이지 않는다.
+ * 모든 입력 칸과 고르는 칸의 바탕이 되는 모양. 동그란 단추와 네모 칸은 브라우저의 모양에 색과 크기만 정한다.
+ * `:where`는 우선순위를 높이지 않는다.
  */
-input:where(:not([type='radio'])),
+input:where(:not([type='radio'], [type='checkbox'])),
 select,
 textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-bottom-color: var(--field-line);
+  border-radius: var(--radius);
   background: var(--surface);
   color: inherit;
   font: inherit;
 }
 
-input:focus,
+select {
+  padding-right: 30px;
+  appearance: none;
+}
+
+textarea {
+  display: block;
+  height: auto;
+  padding: 5px 10px;
+  resize: vertical;
+}
+
+::placeholder {
+  color: var(--subtle-text);
+  opacity: 1;
+}
+
+input:where(:not([type='radio'], [type='checkbox'])):focus,
 select:focus,
 textarea:focus {
-  border-color: var(--accent);
+  border-bottom-color: var(--accent);
   outline: none;
+  /* 테두리와 합쳐 아래쪽이 2px로 보인다. */
+  box-shadow: inset 0 -1px 0 var(--accent);
 }
 
 /* 쓸 수 없는 글을 쓴 칸. 초점이 있어도 경고색이 남게 `:focus` 다음에 둔다. */
@@ -118,94 +282,199 @@ textarea[aria-invalid='true'] {
   border-color: var(--danger);
 }
 
-/* 파일 줄과 도구 모음 */
+input[aria-invalid='true']:focus,
+textarea[aria-invalid='true']:focus {
+  box-shadow: inset 0 -1px 0 var(--danger);
+}
+
+input:is([type='radio'], [type='checkbox']) {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* 찾기 칸의 돋보기와 고르는 칸의 화살표. 아이콘을 눌러도 그 아래의 칸을 누른 것이 된다. */
+.icon-field {
+  position: relative;
+  flex: none;
+  min-width: 0;
+}
+
+.icon-field .icon {
+  position: absolute;
+  top: 6px;
+  color: var(--muted-text);
+  pointer-events: none;
+}
+
+.icon-field input {
+  padding-left: 34px;
+}
+
+.icon-field input + .icon {
+  left: 8px;
+}
+
+.icon-field select + .icon {
+  right: 8px;
+}
+
+/* 파일 줄과 도구 모음. 창 전체 폭을 쓴다. */
 #top-bar {
   position: sticky;
   top: 0;
   z-index: 1;
-  max-width: 800px;
-  margin: 0 auto;
+  border-bottom: 1px solid var(--divider);
   background: var(--surface);
 }
 
 #file-bar,
 #toolbar {
-  box-sizing: border-box;
   display: flex;
-  gap: 8px;
-  height: 48px;
-  padding: 8px 56px;
-  border-bottom: 1px solid var(--divider);
+  align-items: center;
 }
 
-/* 버튼 오른쪽에 파일 이름과 저장 상태를 두 줄로 적는다. */
+#file-bar {
+  gap: 4px;
+  padding: 8px 16px 4px;
+}
+
+#toolbar {
+  padding: 4px 16px 8px;
+}
+
+/* 버튼 오른쪽에 파일 이름과 저장 상태를 적는다. 이름이 길면 이름만 줄인다. */
 .file-info {
+  display: flex;
   flex: 1;
+  gap: 12px;
+  align-items: center;
   min-width: 0;
-  margin-left: 8px;
-  font-size: 13px;
-  line-height: 16px;
 }
 
-.file-info div {
+/* 묶음 사이의 얇은 세로선 */
+.file-info::before,
+.toolbar-group + .toolbar-group::before {
+  content: '';
+  flex: none;
+  width: 1px;
+  height: 20px;
+  background: var(--divider);
+}
+
+.file-info::before {
+  margin: 0 0 0 8px;
+}
+
+.toolbar-group + .toolbar-group::before {
+  margin: 0 6px 0 8px;
+}
+
+.file-name {
   overflow: hidden;
+  font-weight: bold;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.file-name {
-  font-weight: bold;
-}
-
 .file-status {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
   color: var(--muted-text);
+  font-size: var(--small-size);
+  white-space: nowrap;
 }
 
 .file-status.unsaved {
-  color: var(--notice);
+  color: var(--notice-text);
 }
 
-#file-bar button {
-  flex: none;
-  padding: 0 12px;
-  font-size: 14px;
+.file-status.unsaved::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--notice-mark);
 }
 
-/* 버튼이 많아서, 오류 참조의 개수와 복사했다고 알리는 글이 잘리지 않게 여백을 줄인다. */
-#toolbar {
-  gap: 6px;
-  height: calc(var(--top-bar-height) - 48px);
-  padding-right: 16px;
-}
-
-#toolbar button {
-  flex: none;
-  padding: 0 4px;
-  font-size: 13px;
-}
-
-/* 버튼의 묶음. 묶음 사이에 얇은 세로선을 둔다. */
 .toolbar-group {
   display: flex;
   flex: none;
-  gap: 4px;
+  gap: 2px;
+  align-items: center;
 }
 
-.toolbar-group + .toolbar-group {
-  padding-left: 6px;
-  border-left: 1px solid var(--soft-border);
+/* [예문] [하위 예문] [참조] */
+.toolbar-group.insert button:enabled .icon {
+  color: var(--accent);
 }
 
-/* 스크롤 막대까지 있으면 한 줄에 들어가지 않는 폭부터는 셋째 묶음부터 아래 줄에 둔다. */
-@media (max-width: 816px) {
+/* 켜져 있는 [줄 번호]와 [참고문헌] */
+#toolbar button[aria-pressed='true'] {
+  background: var(--selected-background);
+  color: var(--accent-strong);
+}
+
+#toolbar button[aria-pressed='true'] .icon {
+  color: var(--accent);
+}
+
+#toolbar button[aria-pressed='true']:hover {
+  background: var(--selected-background-strong);
+}
+
+#toolbar button:disabled {
+  /* 누를 수 없는 버튼을 눌러도 편집기의 커서가 사라지지 않게 도구 모음이 대신 받는다. */
+  pointer-events: none;
+}
+
+/* [전체 복사]가 끝났다고 잠시 알리는 글 */
+#toolbar .copy-status {
+  flex: none;
+  margin-left: 12px;
+  color: var(--success-text);
+  white-space: nowrap;
+}
+
+/* 오류 참조의 개수. 하나라도 있으면 본문의 오류 참조와 같은 색으로 눈에 띄게 한다. */
+#toolbar .broken-references {
+  margin-left: auto;
+  border-color: var(--error-border);
+  background: var(--error-background);
+  color: var(--error-text);
+}
+
+#toolbar .broken-references .icon {
+  color: inherit;
+}
+
+#toolbar .broken-references:hover {
+  background: var(--error-background-strong);
+}
+
+#toolbar .broken-references:disabled {
+  border-color: transparent;
+  background: transparent;
+  color: var(--subtle-text);
+}
+
+#toolbar .broken-references:disabled .icon {
+  color: var(--disabled-icon);
+}
+
+/*
+ * 한 줄에 들어가지 않는 폭부터는 셋째 묶음부터 아래 줄에 둔다.
+ * 나뉘는 폭은 스크롤 막대, 복사했다고 알리는 글, 세 자리인 오류의 개수까지 넣고 잰 것이다.
+ */
+@media (max-width: 1180px) {
   #toolbar {
     flex-wrap: wrap;
-    align-content: space-between;
-    row-gap: 0;
-  }
-
-  #toolbar > * {
-    height: 31px;
+    /* 줄을 나누는 자리도 한 줄이라, 두 줄의 사이는 4px이다. */
+    row-gap: 2px;
   }
 
   /* 줄을 나누는 자리 */
@@ -221,67 +490,57 @@ textarea[aria-invalid='true'] {
     order: 2;
   }
 
-  #toolbar .toolbar-group:nth-child(3) {
-    padding-left: 0;
-    border-left: none;
+  #toolbar .toolbar-group:nth-child(3)::before {
+    display: none;
   }
 }
 
-@media (max-width: 740px) {
+/* 버튼 옆에 파일 이름과 저장 상태가 함께 들어가지 않으면 저장 상태를 아래 줄에 둔다. */
+@media (max-width: 940px) {
+  #file-bar {
+    flex-wrap: wrap;
+  }
+
+  .file-info {
+    display: contents;
+  }
+
+  .file-name {
+    flex: 1 1 0;
+    margin-left: 8px;
+  }
+
+  .file-status {
+    box-sizing: border-box;
+    flex-basis: 100%;
+    padding-left: 8px;
+  }
+}
+
+/* 둘째 줄에 들어가지 않으면, 복사했다고 알리는 글을 빈 곳이 있는 첫 줄의 끝에 둔다. */
+@media (max-width: 700px) {
+  #toolbar .copy-status {
+    order: 0;
+    margin-left: auto;
+  }
+}
+
+/* 그래도 모자라면 여백을 줄인다. 폭 500px까지 들어간다. */
+@media (max-width: 620px) {
   #file-bar,
   #toolbar {
-    padding: 8px 16px;
+    padding-right: 4px;
+    padding-left: 4px;
   }
 
-  #file-bar {
+  #toolbar button {
     gap: 4px;
+    padding: 0 2px;
   }
-}
 
-/* 켜져 있는 [줄 번호]와 [참고문헌] */
-#toolbar button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-background);
-  color: var(--accent-strong);
-}
-
-#toolbar button[aria-pressed='true']:hover {
-  background: var(--accent-background-strong);
-}
-
-#toolbar button:disabled {
-  color: #aaa;
-  /* 누를 수 없는 버튼을 눌러도 편집기의 커서가 사라지지 않게 도구 모음이 대신 받는다. */
-  pointer-events: none;
-}
-
-/* [전체 복사]가 끝났다고 잠시 알리는 글 */
-#toolbar .copy-status {
-  min-width: 0;
-  overflow: hidden;
-  color: #188038;
-  font-size: 13px;
-  line-height: 31px;
-  white-space: nowrap;
-}
-
-/* 오류 참조의 개수. 하나라도 있으면 본문의 오류 참조와 같은 색으로 눈에 띄게 한다. */
-#toolbar .broken-references {
-  margin-left: auto;
-  border-color: var(--danger);
-  background: var(--danger-background);
-  color: var(--danger);
-  white-space: nowrap;
-}
-
-#toolbar .broken-references:hover {
-  background: #fbd0cb;
-}
-
-#toolbar .broken-references:disabled {
-  border-color: transparent;
-  background: none;
-  color: var(--disabled-text);
+  .toolbar-group + .toolbar-group::before {
+    margin: 0 2px 0 4px;
+  }
 }
 
 #editor {
@@ -296,8 +555,8 @@ textarea[aria-invalid='true'] {
   top: 0;
   left: 0;
   width: 44px;
-  color: #999;
-  font-size: 11px;
+  color: var(--subtle-text);
+  font-size: var(--small-size);
   line-height: 16px;
   text-align: right;
   /* 번호를 눌러도 그 아래의 편집 영역을 누른 것이 된다. */
@@ -329,6 +588,7 @@ textarea[aria-invalid='true'] {
   min-height: calc(100vh - var(--top-bar-height) - 1px);
   padding: 48px 56px;
   background: var(--surface);
+  box-shadow: var(--page-shadow);
   outline: none;
 }
 
@@ -386,11 +646,13 @@ textarea[aria-invalid='true'] {
   height: 0;
 }
 
+/* 좌우의 여백을 바꾸면 줄이 접히는 자리가 달라진다. */
 #editor .reference,
 #editor .citation {
   padding: 0 1px;
-  border-radius: 3px;
-  background: #e3edfb;
+  border-radius: var(--radius);
+  background: var(--selected-background);
+  color: var(--chip-text);
   cursor: default;
 }
 
@@ -401,19 +663,19 @@ textarea[aria-invalid='true'] {
 
 #editor .reference.broken,
 #editor .citation.broken {
-  background: var(--danger-background);
-  color: var(--danger);
+  background: var(--error-background);
+  color: var(--error-text);
 }
 
 #editor .ProseMirror-selectednode {
-  outline: 2px solid var(--accent-outline);
+  outline: 2px solid var(--accent);
 }
 
 /* 번호나 기호를 눌러 통째로 선택한 예문이나 하위 예문 */
 #editor .selected {
   border-radius: 2px;
-  outline: 2px solid var(--accent-outline);
-  background: #eaf1fd;
+  outline: 2px solid var(--accent);
+  background: var(--selected-background);
 }
 
 /* 끌고 있는 예문이나 하위 예문이 놓일 자리. 도구 모음보다는 아래에 둔다. */
@@ -440,22 +702,18 @@ textarea[aria-invalid='true'] {
   display: flex;
   flex-direction: column;
   width: 440px;
-  max-width: calc(100vw - 16px);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  max-width: calc(100% - 16px);
+  border-radius: var(--large-radius);
   background: var(--surface);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
-  font-size: 14px;
+  box-shadow: var(--popup-shadow);
 }
 
 .reference-popup [hidden] {
   display: none;
 }
 
-.reference-popup input[type='text'] {
-  flex: none;
+.reference-popup > .icon-field {
   margin: 8px;
-  padding: 4px 8px;
 }
 
 .reference-popup ul {
@@ -463,23 +721,25 @@ textarea[aria-invalid='true'] {
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: 0 0 4px;
+  padding: 0 8px 8px;
   overflow-y: auto;
   list-style: none;
 }
 
 .reference-popup p {
   margin: 0;
-  padding: 4px 16px 12px;
+  padding: 4px 20px 12px;
   color: var(--muted-text);
 }
 
 .reference-option {
   display: flex;
   gap: 8px;
+  align-items: center;
   box-sizing: border-box;
-  height: 28px;
-  padding: 2px 16px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius);
   /* 예문이 많아도 목록이 바로 열리게, 보이는 줄만 그린다. 높이가 정해져 있어 자리는 그대로다. */
   content-visibility: auto;
   white-space: nowrap;
@@ -487,7 +747,7 @@ textarea[aria-invalid='true'] {
 }
 
 .reference-option.sub {
-  padding-left: 40px;
+  padding-left: 36px;
 }
 
 .reference-option:hover {
@@ -495,7 +755,11 @@ textarea[aria-invalid='true'] {
 }
 
 .reference-option[aria-selected='true'] {
-  background: var(--accent-background-strong);
+  background: var(--selected-background);
+}
+
+.reference-option[aria-selected='true']:hover {
+  background: var(--selected-background-strong);
 }
 
 .reference-option-number {
@@ -518,6 +782,10 @@ textarea[aria-invalid='true'] {
   color: var(--muted-text);
 }
 
+.reference-option-full {
+  font-size: var(--small-size);
+}
+
 /* 인용 목록. 참조 목록의 모양에 고른 문헌의 쪽수와 인용의 모양을 더한다. */
 .citation-popup {
   width: 520px;
@@ -525,14 +793,15 @@ textarea[aria-invalid='true'] {
 
 /* 창이 낮아도 몇 줄은 보이게 한다. */
 .citation-popup ul {
-  min-height: 60px;
+  min-height: 72px;
 }
 
 .citation-picked {
   flex: 0 1 auto;
-  min-height: 34px;
-  max-height: 140px;
-  padding-top: 4px;
+  box-sizing: border-box;
+  min-height: 41px;
+  max-height: 149px;
+  padding: 4px 0;
   border-top: 1px solid var(--divider);
   overflow-y: auto;
 }
@@ -545,7 +814,7 @@ textarea[aria-invalid='true'] {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 2px 16px;
+  padding: 2px 16px 2px 20px;
 }
 
 .citation-picked span {
@@ -555,15 +824,14 @@ textarea[aria-invalid='true'] {
   white-space: nowrap;
 }
 
-.citation-popup .citation-picked input {
-  width: 110px;
-  margin: 0;
-  padding: 1px 8px;
+.citation-picked input {
+  flex: none;
+  width: 120px;
 }
 
 .citation-popup p {
   flex: none;
-  padding: 6px 16px;
+  padding: 6px 20px;
   overflow-wrap: anywhere;
 }
 
@@ -572,34 +840,19 @@ textarea[aria-invalid='true'] {
   flex: none;
   gap: 16px;
   align-items: center;
-  padding: 0 16px 10px;
+  padding: 0 16px 12px 20px;
 }
 
-.citation-styles input {
-  margin: 0 4px 0 0;
-  vertical-align: middle;
+.citation-styles label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
 }
 
 .citation-styles small {
   margin-left: auto;
   color: var(--muted-text);
-  font-size: 12px;
-}
-
-.citation-popup button {
-  flex: none;
-  padding: 1px 10px;
-  font-size: 13px;
-}
-
-.citation-popup button.primary {
-  padding: 3px 16px;
-}
-
-.citation-popup button.primary:disabled {
-  border-color: var(--border);
-  background: #eee;
-  color: var(--disabled-text);
+  font-size: var(--small-size);
 }
 
 /*
@@ -618,12 +871,9 @@ textarea[aria-invalid='true'] {
   flex-direction: column;
   width: clamp(320px, var(--beside) - 24px, 400px);
   max-width: calc(100% - 24px);
-  border: 1px solid var(--soft-border);
-  border-radius: 6px;
+  border-radius: var(--large-radius);
   background: var(--surface);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
-  font-size: 14px;
-  line-height: 1.6;
+  box-shadow: var(--panel-shadow);
 }
 
 #bibliography-panel[hidden],
@@ -634,40 +884,19 @@ textarea[aria-invalid='true'] {
 #bibliography-panel header {
   display: flex;
   flex: none;
-  gap: 8px;
+  gap: 4px;
   align-items: center;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--divider);
+  padding: 12px 8px 8px 16px;
 }
 
 #bibliography-panel h2 {
   flex: 1;
   margin: 0;
-  font-size: 15px;
+  font-size: var(--heading-size);
 }
 
 #bibliography-panel p {
   margin: 0;
-}
-
-#bibliography-panel input,
-#bibliography-panel select {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  height: 32px;
-  padding: 0 8px;
-}
-
-#bibliography-panel button {
-  flex: none;
-  padding: 2px 12px;
-}
-
-#bibliography-panel button.danger {
-  margin-left: auto;
-  border-color: var(--danger);
-  color: var(--danger);
 }
 
 .bibliography-list,
@@ -678,17 +907,15 @@ textarea[aria-invalid='true'] {
   min-height: 0;
 }
 
-#bibliography-panel .bibliography-list > input {
-  flex: none;
-  width: auto;
-  margin: 12px 12px 8px;
+.bibliography-list > .icon-field {
+  margin: 0 16px 8px;
 }
 
 .bibliography-list ul {
   flex: 0 1 auto;
   min-height: 0;
   margin: 0;
-  padding: 0 4px;
+  padding: 0 8px 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
@@ -703,67 +930,67 @@ textarea[aria-invalid='true'] {
 
 /* 논문의 참고문헌처럼 둘째 줄부터 들여 쓴다. */
 #bibliography-panel li button[data-id] {
+  display: block;
   min-width: 0;
-  padding: 4px 8px 4px 24px;
-  border-color: transparent;
+  height: auto;
+  padding: 5px 8px 5px 23px;
+  line-height: 22px;
   text-align: left;
   text-indent: -16px;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 
+/* 마우스로 옮겼을 때도 방금 고치거나 지운 자리가 보이게 한다. 목록의 끝에서 잘리지 않게 안쪽에 그린다. */
 #bibliography-panel li button[data-id]:focus {
-  outline: none;
-  border-color: var(--accent);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 
 /* 참고문헌 목록에 들어가지 않는 문헌 */
 #bibliography-panel li.unlisted button[data-id] {
-  color: #757575;
+  color: var(--subtle-text);
+}
+
+/* 바탕이 짙어져도 글이 읽히게 한다. */
+#bibliography-panel li.unlisted button[data-id]:is(:hover, .added) {
+  color: var(--muted-text);
 }
 
 /* 문헌 오른쪽의 [인용] */
 #bibliography-panel li div {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: center;
-  padding: 4px 0;
+  padding: 3px 0;
 }
 
 #bibliography-panel li div button {
-  padding: 0 8px;
-  font-size: 13px;
+  height: var(--small-control-height);
+  padding: 0 10px;
+  color: var(--accent-strong);
 }
 
 /* 인용하지 않은 문헌 아래의 [목록에 넣기] */
 #bibliography-panel li label {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   align-items: center;
   justify-self: start;
-  margin: 0 0 4px 9px;
+  margin: 0 0 6px 8px;
   color: var(--muted-text);
-  font-size: 12px;
+  font-size: var(--small-size);
   cursor: pointer;
-}
-
-#bibliography-panel li input {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  margin: 0;
 }
 
 /* 방금 넣은 문헌 */
 #bibliography-panel li button.added {
-  background: var(--accent-background);
+  background: var(--selected-background);
 }
 
 .bibliography-list p {
   flex: none;
-  padding: 8px 12px 12px;
+  padding: 8px 16px 12px;
   color: var(--muted-text);
-  font-size: 13px;
+  font-size: var(--small-size);
+  line-height: 18px;
   white-space: pre-line;
 }
 
@@ -771,7 +998,7 @@ textarea[aria-invalid='true'] {
 .source-form-content {
   flex: 1;
   min-height: 0;
-  padding: 12px 12px 4px;
+  padding: 4px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding: 8px;
@@ -779,7 +1006,7 @@ textarea[aria-invalid='true'] {
 
 .source-row {
   display: grid;
-  grid-template-columns: 84px 1fr;
+  grid-template-columns: 72px 1fr;
   gap: 4px 8px;
   align-items: start;
   margin-bottom: 8px;
@@ -787,12 +1014,14 @@ textarea[aria-invalid='true'] {
 
 .source-row > label,
 .source-row > span {
-  padding-top: 5px;
+  padding-top: 6px;
 }
 
+/* 이름이 길어 줄이 바뀌면 [필수]를 통째로 내린다. */
 .source-row small {
-  color: var(--notice);
-  font-size: 11px;
+  color: var(--notice-text);
+  font-size: var(--small-size);
+  white-space: nowrap;
 }
 
 .source-people {
@@ -807,26 +1036,41 @@ textarea[aria-invalid='true'] {
   width: 100%;
 }
 
+/* 외국 사람은 한 줄에 성, 이름, [빼기]가 들어가므로 여백을 줄인다. */
+.source-person input:has(~ input),
+.source-person input ~ input {
+  padding: 0 6px;
+}
+
+.source-person button {
+  padding: 0 8px;
+}
+
 .source-preview {
   flex: none;
   max-height: 25%;
-  padding: 8px 12px;
+  padding: 8px 16px;
   border-top: 1px solid var(--divider);
+  line-height: 22px;
   overflow-y: auto;
   overflow-wrap: anywhere;
+}
+
+.source-preview p:first-child {
+  font-size: var(--small-size);
 }
 
 .source-preview p:first-child,
 .source-preview .empty {
   color: var(--muted-text);
-  font-size: 13px;
 }
 
 .source-message {
   flex: none;
-  padding: 0 12px;
-  color: var(--danger);
-  font-size: 13px;
+  padding: 0 16px;
+  color: var(--error-text);
+  font-size: var(--small-size);
+  line-height: 18px;
   white-space: pre-line;
 }
 
@@ -834,7 +1078,11 @@ textarea[aria-invalid='true'] {
   display: flex;
   flex: none;
   gap: 8px;
-  padding: 8px 12px 12px;
+  padding: 8px 16px 16px;
+}
+
+.source-buttons .danger {
+  margin-left: auto;
 }
 
 @media print {
@@ -851,8 +1099,8 @@ textarea[aria-invalid='true'] {
   max-width: calc(100vw - 32px);
   padding: 24px;
   border: none;
-  border-radius: 8px;
-  box-shadow: 0 8px 32px var(--dialog-shade);
+  border-radius: var(--large-radius);
+  box-shadow: var(--dialog-shadow);
   color: inherit;
   /* 낱말 가운데에서 줄이 바뀌지 않게 한다. */
   word-break: keep-all;
@@ -863,7 +1111,8 @@ textarea[aria-invalid='true'] {
 }
 
 .confirm-dialog p {
-  margin: 0 0 20px;
+  margin: 0 0 24px;
+  line-height: 22px;
   white-space: pre-line;
 }
 
@@ -873,109 +1122,85 @@ textarea[aria-invalid='true'] {
   gap: 8px;
 }
 
-.confirm-dialog button,
-.settings-dialog button {
-  padding: 4px 16px;
-  font-size: 14px;
-}
-
-.confirm-dialog button.danger {
-  border-color: var(--danger);
-  background: var(--danger);
-  color: var(--filled-text);
-}
-
-.confirm-dialog button.danger:hover {
-  background: #a50e0e;
-}
-
 /* 마우스로 띄웠을 때도 어느 버튼에 초점이 있는지 보이게 한다. */
 .confirm-dialog button:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 
 .settings-dialog {
-  width: 520px;
+  width: 560px;
 }
 
 /* 설정을 바꾸는 동안 뒤의 문서가 바뀌는 것이 보이게 옅게 가린다. */
 .settings-dialog::backdrop {
-  background: rgb(0 0 0 / 12%);
+  background: var(--light-shade);
 }
 
 .settings-dialog h2 {
-  margin: 0 0 16px;
-  font-size: 18px;
+  margin: 0 0 12px;
+  font-size: var(--title-size);
+  line-height: 28px;
 }
 
 .settings-row {
   display: grid;
   grid-template-columns: 150px 1fr;
-  gap: 4px 12px;
+  gap: 4px 16px;
   align-items: center;
   margin-bottom: 12px;
-  font-size: 14px;
 }
 
 .settings-dialog [hidden] {
   display: none;
 }
 
-.settings-dialog select,
-.settings-dialog input,
-.settings-dialog textarea {
-  box-sizing: border-box;
-  width: 100%;
-  height: 32px;
-  padding: 0 8px;
-}
-
-.settings-dialog textarea {
-  display: block;
-  height: auto;
-  padding: 4px 8px;
-  resize: vertical;
-}
-
 .settings-custom {
   grid-column: 2;
+  min-width: 0;
 }
 
 .settings-dialog p {
   margin: 4px 0 0;
   color: var(--muted-text);
-  font-size: 13px;
+  font-size: var(--small-size);
+  line-height: 18px;
 }
 
 .settings-dialog p.invalid {
-  color: var(--danger);
+  color: var(--error-text);
 }
 
 .settings-buttons {
   display: flex;
+  flex: none;
   justify-content: flex-end;
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
-/* 설정의 갈래 */
+/* 설정의 갈래. 이름을 제목과 나란히 맞추려고 버튼의 여백만큼 왼쪽으로 낸다. */
 .settings-tabs {
   display: flex;
   flex: none;
-  gap: 4px;
-  border-bottom: 1px solid var(--divider);
+  margin: 0 -12px;
 }
 
-.settings-tabs button[role='tab'] {
-  padding: 4px 12px;
-  border-color: transparent;
-  border-bottom: 2px solid transparent;
-  border-radius: 4px 4px 0 0;
+.settings-tabs button {
+  height: 40px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  /* 아래의 선 때문에 글이 올라가지 않게 한다. */
+  padding-top: 3px;
+}
+
+.settings-tabs button:hover {
+  border-bottom-color: var(--border);
+  background: transparent;
 }
 
 .settings-tabs button[aria-selected='true'] {
   border-bottom-color: var(--accent);
-  color: var(--accent-strong);
   font-weight: bold;
 }
 
@@ -985,7 +1210,7 @@ textarea[aria-invalid='true'] {
   min-height: 0;
   /* 초점 표시와 스크롤 막대가 칸에 붙지 않게 한다. */
   margin: 0 -8px;
-  padding: 16px 8px 0;
+  padding: 16px 8px 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -996,7 +1221,7 @@ textarea[aria-invalid='true'] {
 }
 
 .settings-row:has(textarea) label {
-  padding-top: 4px;
+  padding-top: 6px;
 }
 
 .template-fields {
@@ -1006,21 +1231,29 @@ textarea[aria-invalid='true'] {
   margin: 4px 0 8px;
 }
 
-.settings-dialog .template-fields button {
-  padding: 0 6px;
-  font-size: 13px;
+.template-fields button {
+  height: var(--small-control-height);
+  padding: 0 8px;
 }
 
+/* 고친 틀이 어떻게 보이는지 알리는 글 */
 #settings-template-message {
   /* 미리 보기의 줄 수가 달라져도 아래의 버튼이 되도록 움직이지 않게 한다. */
-  min-height: 3.4em;
+  box-sizing: border-box;
+  min-height: 60px;
   margin-bottom: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--page-background);
+  color: inherit;
+  font-size: var(--body-size);
+  line-height: 22px;
   overflow-wrap: anywhere;
 }
 
-.settings-dialog button:disabled {
-  color: var(--disabled-text);
-  cursor: default;
+#settings-template-message.invalid {
+  background: var(--error-background);
+  color: var(--error-text);
 }
 
 /* 창이 화면보다 길면 제목과 [닫기]는 남기고 가운데 글만 스크롤한다. */
@@ -1039,21 +1272,22 @@ textarea[aria-invalid='true'] {
   /* 초점 표시와 스크롤 막대가 글에 붙지 않게 한다. */
   margin: 0 -8px;
   padding: 0 8px;
-  border-radius: 4px;
-  font-size: 14px;
+  border-radius: var(--radius);
+  line-height: 22px;
 }
 
 .reading-content:focus {
   outline: none;
 }
 
+/* 창이 저절로 뜰 때도 보이므로 버튼의 초점보다 옅게 표시한다. */
 .reading-content:focus-visible {
-  outline: 2px solid var(--accent-outline);
+  outline: 1px solid var(--field-line);
 }
 
 .reading-content h3 {
-  margin: 20px 0 4px;
-  font-size: 15px;
+  margin: 24px 0 4px;
+  font-size: var(--heading-size);
 }
 
 .reading-content section:first-child h3 {
@@ -1064,6 +1298,7 @@ textarea[aria-invalid='true'] {
   margin: 0;
   color: inherit;
   font-size: inherit;
+  line-height: inherit;
 }
 
 .reading-content dl,
@@ -1098,6 +1333,7 @@ textarea[aria-invalid='true'] {
 .reading-content summary {
   width: fit-content;
   padding: 2px 0;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
@@ -1110,8 +1346,12 @@ textarea[aria-invalid='true'] {
 
 .update-history-dialog summary {
   width: auto;
-  padding: 4px 0;
+  padding: 5px 4px;
   font-weight: bold;
+}
+
+.update-history-dialog summary:hover {
+  background: var(--hover-background);
 }
 
 .update-history-dialog ul {
@@ -1130,17 +1370,17 @@ textarea[aria-invalid='true'] {
 
 .reading-content .help-items li {
   padding: 1px 6px;
-  border-radius: 4px;
-  background: #f1f3f4;
+  border-radius: var(--radius);
+  background: var(--page-background);
   white-space: nowrap;
 }
 
 .reading-content kbd {
   padding: 1px 5px;
-  border: 1px solid var(--soft-border);
-  border-radius: 4px;
-  background: #f7f7f7;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--page-background);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--small-size);
   white-space: nowrap;
 }
